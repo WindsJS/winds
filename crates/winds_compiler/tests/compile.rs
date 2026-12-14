@@ -1,5 +1,5 @@
 //! Snapshot of the JS, CSS and diagnostics compiled from every fixture in tests/fixtures, where
-//! the files in tests/fixtures/stores compile as stores.
+//! the files in tests/fixtures/stores compile as stores, then of each component's server build.
 
 use std::collections::HashMap;
 
@@ -16,16 +16,20 @@ fn fixtures() {
         let name = path.file_stem().unwrap().to_string_lossy().to_string();
         let folder = if path.parent().unwrap().ends_with("stores") { "stores" } else { "components" };
         let filename = format!("src/{folder}/{name}.winds");
-        let out = winds_compiler::compile(
-            &src,
-            &winds_compiler::Options { filename: &filename, auto_imports: &auto, hmr: false },
-        );
+        let opts = winds_compiler::Options { filename: &filename, auto_imports: &auto, hmr: false, ssr: false };
+        let out = winds_compiler::compile(&src, &opts);
+        let server = winds_compiler::compile(&src, &winds_compiler::Options { ssr: true, ..opts });
+        let errors = |o: &winds_compiler::Output| o.diagnostics.iter().map(|d| (d.code, d.span)).collect::<Vec<_>>();
+        assert_eq!(errors(&server), errors(&out), "{name}: the server build reports other errors");
         let mut snap = out.js;
         if let Some(css) = out.css {
             snap += &format!("/* css */\n{css}\n");
         }
         for d in out.diagnostics {
             snap += &format!("{} {} `{}`\n", d.code, d.message, d.span.of(&src));
+        }
+        if folder == "components" && !server.js.is_empty() {
+            snap += &format!("/* ssr */\n{}", server.js);
         }
         insta::assert_snapshot!(name, snap);
     }
@@ -36,8 +40,12 @@ fn fixtures() {
 fn hmr() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/counter.winds");
     let src = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
-    let opts =
-        winds_compiler::Options { filename: "src/components/counter.winds", auto_imports: &HashMap::new(), hmr: true };
+    let opts = winds_compiler::Options {
+        filename: "src/components/counter.winds",
+        auto_imports: &HashMap::new(),
+        hmr: true,
+        ssr: false,
+    };
     let out = winds_compiler::compile(&src, &opts);
     assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
     insta::assert_snapshot!("counter_hmr", out.js);
@@ -48,7 +56,12 @@ fn hmr() {
 fn store_hmr() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/stores/cart.winds");
     let src = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
-    let opts = winds_compiler::Options { filename: "src/stores/cart.winds", auto_imports: &HashMap::new(), hmr: true };
+    let opts = winds_compiler::Options {
+        filename: "src/stores/cart.winds",
+        auto_imports: &HashMap::new(),
+        hmr: true,
+        ssr: false,
+    };
     let out = winds_compiler::compile(&src, &opts);
     assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
     assert!(out.js.contains(r#"let items = $.state([], "items");"#), "{}", out.js);

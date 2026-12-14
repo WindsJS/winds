@@ -9,13 +9,18 @@ use super::tree::{K, P, TN, is_dyn};
 const VOID: [&str; 14] =
     ["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"];
 
+pub(super) fn is_void(name: &str) -> bool {
+    VOID.contains(&name)
+}
+
 impl Gen<'_> {
     pub(super) fn html(&self, items: &[TN], out: &mut String) {
         for it in items {
             match &it.kind {
                 K::El { el, kids, .. } => {
                     self.open_tag(el, out);
-                    if !VOID.contains(&el.name.as_str()) {
+                    out.push('>');
+                    if !is_void(&el.name) {
                         self.html(kids, out);
                         out.push_str("</");
                         out.push_str(&el.name);
@@ -35,7 +40,8 @@ impl Gen<'_> {
         }
     }
 
-    fn open_tag(&self, el: &Element, out: &mut String) {
+    /// `<name` and the static attributes, without the closing `>`.
+    pub(super) fn open_tag(&self, el: &Element, out: &mut String) {
         out.push('<');
         out.push_str(&el.name);
         let mut has_class = false;
@@ -69,7 +75,6 @@ impl Gen<'_> {
         if let (Some(c), false) = (&self.class, has_class) {
             out.push_str(&format!(" class=\"{c}\""));
         }
-        out.push('>');
     }
 }
 

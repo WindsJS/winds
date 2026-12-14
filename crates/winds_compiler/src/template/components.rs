@@ -25,34 +25,44 @@ fn object(c: Code) -> Code {
 
 impl<'a> Gen<'a> {
     pub(super) fn slot(&mut self, el: &'a Element, var: &str, ns: Ns, b: &mut Code) {
-        b.s("$.slot(").s(var).s(", $$props.children");
+        self.open(b, "slot", var);
+        b.s("$$props.children");
         let mut head = Code::default();
         head.s("()");
         if let Some(f) = self.arrow(&el.children, ns, head, true) {
             b.s(", ").append(f);
         }
-        b.s(");\n");
+        self.close(b);
     }
 
     pub(super) fn component_call(&mut self, el: &'a Element, var: &str, b: &mut Code) {
         self.components.push((el.name.clone(), el.name_span));
         self.with_snippets(el, b, |g, snippets, b| {
-            b.s(var).s(".replaceWith(").src(g.src, el.name_span).s("(");
+            // The server calls the component in place; the DOM swaps its anchor for the nodes.
+            if !g.ssr {
+                b.s("$.replace(").s(var).s(", () => ");
+            }
+            b.src(g.src, el.name_span).s("(");
             g.props(el, snippets, b);
-            b.s("));\n");
+            b.s(")");
+            if !g.ssr {
+                b.s(");\n");
+            }
         });
     }
 
     pub(super) fn dynamic_component(&mut self, el: &'a Element, var: &str, b: &mut Code) {
         self.with_snippets(el, b, |g, snippets, b| {
-            b.s("$.component(").s(var).s(", () => ").src(g.src, el.name_span).s(", ");
+            g.open(b, "component", var);
+            b.s("() => ").src(g.src, el.name_span).s(", ");
             g.props(el, snippets, b);
-            b.s(");\n");
+            g.close(b);
         });
     }
 
     /// Snippets written inside a component tag are declared in a block around
     /// the call, so two components may each pass a snippet with the same name.
+    /// On the server the call is an expression, so the block is a function called in place.
     fn with_snippets(
         &mut self,
         el: &'a Element,
@@ -64,12 +74,15 @@ impl<'a> Gen<'a> {
         if snippets.is_empty() {
             return f(self, &[], b);
         }
-        b.s("{\n");
+        b.s(if self.ssr { "(() => {\n" } else { "{\n" });
         for s in &snippets {
             self.snippet(s, Ns::Html, b);
         }
+        if self.ssr {
+            b.s("return ");
+        }
         f(self, &snippets, b);
-        b.s("}\n");
+        b.s(if self.ssr { ";\n})()" } else { "}\n" });
     }
 
     /// The props object for a component: getters for anything that can change.

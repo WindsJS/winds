@@ -4,7 +4,8 @@
 //!
 //! `fragment` below drives each piece of markup: `tree` lowers it to template nodes,
 //! `html` prints their static HTML, and `element`, `events`, `blocks` and
-//! `components` emit the code for the dynamic parts.
+//! `components` emit the code for the dynamic parts. On the server, `ssr` prints the
+//! same nodes as one string instead, and the blocks return strings.
 
 mod blocks;
 mod code;
@@ -13,6 +14,7 @@ mod element;
 mod events;
 mod expr;
 mod html;
+mod ssr;
 mod tree;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -38,10 +40,11 @@ pub struct Gen<'a> {
     templates: HashMap<(String, u8), String>,
     n: usize,
     scopes: Vec<Vec<(String, Mark)>>,
+    ssr: bool,
 }
 
 impl<'a> Gen<'a> {
-    pub fn new(src: &'a str, reactive: &'a HashSet<String>, class: Option<String>) -> Self {
+    pub fn new(src: &'a str, reactive: &'a HashSet<String>, class: Option<String>, ssr: bool) -> Self {
         Self {
             src,
             reactive,
@@ -53,7 +56,21 @@ impl<'a> Gen<'a> {
             templates: HashMap::new(),
             n: 0,
             scopes: Vec::new(),
+            ssr,
         }
+    }
+
+    /// `$.name(var, ` for the DOM, where a block is a statement at its anchor; `$.name(` on the
+    /// server, where it is an expression that returns its HTML.
+    fn open(&self, b: &mut Code, name: &str, var: &str) {
+        b.s("$.").s(name).s("(");
+        if !self.ssr {
+            b.s(var).s(", ");
+        }
+    }
+
+    fn close(&self, b: &mut Code) {
+        b.s(if self.ssr { ")" } else { ");\n" });
     }
 
     /// Body of the component function: statements ending in `return <node>;`.
@@ -121,7 +138,7 @@ impl<'a> Gen<'a> {
         let mut attrs = Code::default();
         self.targets(&targets, &mut attrs);
         if items.is_empty() {
-            code.append(attrs).s("return null;\n");
+            code.append(attrs).s(if self.ssr { "return '';\n" } else { "return null;\n" });
             return Some(code);
         }
 
@@ -137,6 +154,11 @@ impl<'a> Gen<'a> {
             return Some(code);
         }
 
+        if self.ssr {
+            code.append(attrs);
+            self.ssr_fragment(&items, ns, &mut code);
+            return Some(code);
+        }
         let single = matches!(items.as_slice(), [TN { kind: K::El { .. }, .. }]);
         let mut html = String::new();
         self.html(&items, &mut html);
@@ -180,9 +202,16 @@ impl<'a> Gen<'a> {
             if !needs_var(item) {
                 continue;
             }
-            let expr = match &prev {
-                None => format!("{parent}.firstChild{}", ".nextSibling".repeat(i)),
-                Some((v, j)) => format!("{v}{}", ".nextSibling".repeat(i - j)),
+            // Server HTML holds no node for dynamic text that was empty, so the walk makes one.
+            let text = if matches!(item.kind, K::Text(_)) { ", true" } else { "" };
+            let (from, k) = match &prev {
+                None => (format!("$.child({parent})"), i),
+                Some((v, j)) => (v.clone(), i - j),
+            };
+            let expr = match k {
+                0 => format!("$.child({parent}{text})"),
+                1 if text.is_empty() => format!("$.next({from})"),
+                _ => format!("$.next({from}, {k}{text})"),
             };
             let v = self.var("n");
             code.s(&format!("const {v} = {expr};\n"));

@@ -7,7 +7,10 @@
   "exports": {
     ".": "./src/runtime/index.ts",
     "./internal": "./src/runtime/internal.ts",
+    "./internal/server": "./src/runtime/internal-server.ts",
     "./router": "./src/runtime/router.ts",
+    "./server": "./src/runtime/server.ts",
+    "./node": "./src/node.js",
     "./vite": "./src/vite.js"
   },
   "dependencies": {

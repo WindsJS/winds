@@ -1,5 +1,5 @@
 // File-based routing on the build side: the pages in src/pages as the table the router matches URLs
-// against, and the entry module that starts the router in the browser.
+// against, the entry module that starts the router in the browser, and the module that renders pages on the server.
 import { existsSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { norm } from './project.js'
@@ -52,15 +52,30 @@ export function findPages(root) {
   return { routes: [...routes.values()].sort((a, b) => compare(a.path, b.path)), errors }
 }
 
-/** The module that starts the router: one lazy import per file, so each page loads when it is first shown. */
-export function entry(root) {
+/** The table as code, and one lazy import per file, so each page loads when it is first shown. */
+function table(root) {
   const { routes, errors } = findPages(root)
   const ids = new Map()
   const id = (file) => ids.get(file) ?? (ids.set(file, `p${ids.size}`), ids.get(file))
   const row = (r) => `{ path: ${JSON.stringify(r.path)}, page: ${id(r.page)}, layouts: [${r.layouts.map(id).join(', ')}] }`
-  const table = `{\n  routes: [${routes.map(row).join(', ')}],\n  errors: [${errors.map(row).join(', ')}],\n}`
-  const css = existsSync(path.join(root, 'src/app.css')) ? `import '/src/app.css'\n` : ''
+  const code = `{\n  routes: [${routes.map(row).join(', ')}],\n  errors: [${errors.map(row).join(', ')}],\n}`
   const loaders = [...ids].map(([file, v]) => `const ${v} = () => import(${JSON.stringify(`/src/pages/${file}`)})\n`)
+  return { code, loaders: loaders.join(''), routes }
+}
+
+/** The module that starts the router in the browser. */
+export function entry(root) {
+  const { code, loaders } = table(root)
+  const css = existsSync(path.join(root, 'src/app.css')) ? `import '/src/app.css'\n` : ''
   const app = `document.getElementById('app') ?? document.body`
-  return `import { start } from 'windsjs/router'\n${css}${loaders.join('')}start(${table}, ${app})\n`
+  return `import { start } from 'windsjs/router'\n${css}${loaders}start(${code}, ${app})\n`
+}
+
+/** The module that renders pages on the server: `render(request, template)`, the paths of the pages without
+ *  params, and given the built index.html, the app: `{ fetch(request) }`. */
+export function server(root, template) {
+  const { code, loaders, routes } = table(root)
+  const paths = JSON.stringify(routes.filter((r) => !/[:*]/.test(r.path)).map((r) => r.path))
+  const app = template == null ? '' : `export default { fetch: (request) => render(request, ${JSON.stringify(template)}) }\n`
+  return `import { handler } from 'windsjs/server'\n${loaders}export const render = handler(${code})\nexport const paths = ${paths}\n${app}`
 }

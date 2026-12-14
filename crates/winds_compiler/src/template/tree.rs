@@ -107,7 +107,7 @@ impl<'a> Gen<'a> {
                     continue;
                 }
                 Node::Element(el) => match el.name.as_str() {
-                    "window" | "document" => {
+                    "window" | "document" | "head" => {
                         targets.push(el);
                         continue;
                     }

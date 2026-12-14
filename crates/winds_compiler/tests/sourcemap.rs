@@ -25,7 +25,7 @@ fn origin(js: &str, map: &SourceMap, needle: &str) -> Option<(u32, u32)> {
 fn maps_js_back_to_the_source() {
     let out = winds_compiler::compile(
         SRC,
-        &winds_compiler::Options { filename: "src/App.winds", auto_imports: &HashMap::new(), hmr: false },
+        &winds_compiler::Options { filename: "src/App.winds", auto_imports: &HashMap::new(), hmr: false, ssr: false },
     );
     assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
     let map = SourceMap::from_json_string(out.map.as_deref().expect("a map")).unwrap();

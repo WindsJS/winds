@@ -37,7 +37,12 @@ impl Module {
             text += &code[s.start as usize..s.end as usize];
             text.push('\n');
         }
-        text += "import * as $ from 'windsjs/internal';\n";
+        text += match opts.ssr {
+            true => "import * as $ from 'windsjs/internal/server';\n",
+            false => "import * as $ from 'windsjs/internal';\n",
+        };
+        // The server keeps no state between renders, so it never hot-updates.
+        let hmr = opts.hmr && !opts.ssr;
         text += &generator.hoisted;
         let name = component_name(opts.filename);
         text += &match store {
@@ -60,7 +65,7 @@ impl Module {
         if store {
             text += &store::members(&analysis.members);
             // In dev the store's file names it, so a new version keeps its state.
-            text += &match opts.hmr {
+            text += &match hmr {
                 true => format!("}}, {:?});\n", opts.filename),
                 false => "});\n".to_string(),
             };
@@ -69,11 +74,11 @@ impl Module {
             text += &body.text;
             text += "}\n";
         }
-        if !generator.delegated.is_empty() {
+        if !generator.delegated.is_empty() && !opts.ssr {
             let events: Vec<String> = generator.delegated.iter().map(|e| format!("'{e}'")).collect();
             text += &format!("$.delegate([{}]);\n", events.join(", "));
         }
-        if opts.hmr && !store {
+        if hmr && !store {
             // The function becomes a stable wrapper, which a new version of this file updates in place.
             text += &format!(
                 "if (import.meta.hot) {{\n{name} = $.hmr({:?}, {name});\nimport.meta.hot.accept();\n}}\n",
@@ -92,7 +97,7 @@ impl Module {
             }
         }
         let marks = body.marks.iter().map(|&(p, m)| ((t + p) as u32, m)).collect();
-        Self { text, segs, decls, effects, marks, hmr: opts.hmr }
+        Self { text, segs, decls, effects, marks, hmr }
     }
 
     /// The source offset of an offset in `text`.

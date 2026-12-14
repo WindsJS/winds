@@ -24,9 +24,10 @@ Then read the `.snap` diff line by line: it is the review of your change. A new 
 ## Invariants
 
 - **Same-length desugar.** `winds_syntax` replaces the keywords with TypeScript of the same byte length, so oxc spans are source spans. Every rewrite of the logic keeps each byte at its offset.
-- **Names.** The compiler imports the runtime as `$` from `windsjs/internal`, and every name it generates starts with `$$`. User code that declares `$` gets W0307.
+- **Names.** The compiler imports the runtime as `$` from `windsjs/internal`, or `windsjs/internal/server` for the server, and every name it generates starts with `$$`. User code that declares `$` gets W0307.
 - **Explicit ownership.** The runtime renders inside `scope()` with tracking off. Every effect, listener and child block registers its disposer with the current owner. User `effect`s are queued until their nodes are in the document.
 - **Stable ranges.** A fragment that starts with an anchor gets a leading separator node, so the first and last nodes of a block's range stay fixed while it updates.
+- **One walk for both sides.** The server writes `<!--[-->…<!--]-->` around each block, component and slot, and `<!---->` before each list item; hydration counts a marked block as one node. A change to the server's output changes what the client walks, so the browser tests cover both. Hydration lives in `hydrate.ts`, which the DOM helpers reach through one hook, so a bundle that never hydrates leaves it out.
 - **Spec first.** A language change updates `spec/SPEC.md` and `spec/llms.txt` in the same commit. The spec is what users and AI agents learn Winds from.
 
 ## Diagnostics

@@ -1,3 +1,4 @@
+export { hydrate } from './hydrate.ts'
 export { mount, untrack } from './internal.ts'
 export { navigate, route } from './router.ts'
 

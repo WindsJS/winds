@@ -9,7 +9,8 @@ const HELP = `Usage: winds <command> [options]
 
 Commands:
   dev [root]               Start the dev server; edits update the page in place
-  build [root]             Build for production into dist/
+  build [root]             Build for production into dist/; a site with src/pages also
+                           gets a server that renders them, in dist/server
   preview [root]           Serve the production build
   check [paths]            List syntax, compiler, lint and format problems
   fmt [paths]              Format .winds files in place
@@ -27,6 +28,7 @@ Options:
   --port <n>  --host [address]  --open  --strictPort     dev and preview
   --base <path>  --mode <mode>                          dev, build and preview
   --outDir <dir>  --emptyOutDir  --sourcemap            build; preview serves outDir
+  --static                 build: also write each page as HTML, for static hosting
   -v, --version            Show the version`
 
 const options = {
@@ -44,6 +46,7 @@ const options = {
   outDir: { type: 'string' },
   emptyOutDir: { type: 'boolean' },
   sourcemap: { type: 'boolean' },
+  static: { type: 'boolean' },
 }
 // `--host` with no address listens on all of them, as in Vite.
 const argv = process.argv.slice(2).map((a, i, all) => (a === '--host' && !/^[^-]/.test(all[i + 1] ?? '') ? '--host=0.0.0.0' : a))
@@ -108,7 +111,7 @@ const commands = {
 }
 
 async function vite(command) {
-  const { build, createServer, preview } = await import('vite')
+  const { createBuilder, createServer, preview, resolveConfig } = await import('vite')
   const { default: winds } = await import('./vite.js')
   const root = path.resolve(args[0] ?? '.')
   const own = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'].some((ext) => existsSync(path.join(root, `vite.config.${ext}`)))
@@ -121,7 +124,25 @@ async function vite(command) {
     server,
     preview: server,
   }
-  if (command === 'build') return void (await build(config))
+  const out = command !== 'dev' && path.resolve(root, (await resolveConfig(config, 'build')).build.outDir)
+  const app = out && path.join(out, 'server/index.js')
+  if (command === 'build') {
+    await (await createBuilder(config, null)).buildApp()
+    if (!flags.static) return
+    if (!existsSync(app)) return fail('--static needs pages in src/pages.')
+    const { prerender } = await import('./prerender.js')
+    const done = await prerender(out)
+    return console.log(`Wrote ${done.length} pages and 404.html to ${path.relative(process.cwd(), path.join(out, 'client')) || '.'}`)
+  }
+  // A site with pages runs its server, which renders each page and serves the browser's files.
+  if (command === 'preview' && existsSync(app)) {
+    const { serve } = await import('./node.js')
+    const { pathToFileURL } = await import('node:url')
+    const { default: site } = await import(pathToFileURL(app).href)
+    const host = flags.host ?? 'localhost'
+    const s = await serve(site, { dir: path.join(out, 'client'), port: flags.port ? Number(flags.port) : 4173, host })
+    return console.log(`  Local:   http://${host === '0.0.0.0' ? 'localhost' : host}:${s.address().port}/`)
+  }
   const s = command === 'dev' ? await createServer(config) : await preview(config)
   if (command === 'dev') await s.listen()
   s.printUrls()

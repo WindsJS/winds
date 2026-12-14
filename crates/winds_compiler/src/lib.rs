@@ -1,4 +1,4 @@
-//! `.winds` → JavaScript for the DOM, plus scoped CSS. A file in `src/stores/` is a store.
+//! `.winds` → JavaScript for the DOM or for the server, plus scoped CSS. A file in `src/stores/` is a store.
 //!
 //! 1. `winds_syntax` splits the file and desugars keywords to same-length TS.
 //! 2. `logic` (parse #1) reads the logic alone: imports, exports and reactive names.
@@ -36,6 +36,8 @@ pub struct Options<'a> {
     /// Dev server: a new version of the file re-renders its mounted instances and
     /// keeps their `state` by name.
     pub hmr: bool,
+    /// Server rendering: the component returns its HTML as a string, with markers the client hydrates.
+    pub ssr: bool,
 }
 
 #[derive(Debug, Default)]
@@ -70,7 +72,7 @@ pub fn compile(src: &str, opts: &Options) -> Output {
     }
 
     let class = doc.style.as_ref().map(|_| css::class_name(opts.filename));
-    let mut generator = Gen::new(src, &analysis.reactive, class.clone());
+    let mut generator = Gen::new(src, &analysis.reactive, class.clone(), opts.ssr);
     let body = if store { Code::default() } else { generator.component(&doc.nodes) };
     // Template errors skip their code, so the checks below still run.
     out.diagnostics.append(&mut generator.diags);

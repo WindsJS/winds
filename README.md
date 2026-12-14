@@ -23,7 +23,7 @@ derived double = count * 2
 - **Write less.** TypeScript plus four keywords (`prop`, `state`, `derived`, `effect`), `@if`/`@for`/`@switch`/`@await` blocks, and HTML-style events and bindings. Components in `src/components/` need no import.
 - **One way per task.** The whole language fits in [`spec/llms.txt`](spec/llms.txt), about 2,000 tokens, small enough for an AI agent to keep in context. [`spec/SPEC.md`](spec/SPEC.md) is the full spec.
 - **Errors that say what to do.** Every diagnostic has a stable code (`W0304`), an exact location and a help line.
-- **Small output.** Static HTML is cloned from templates, and only the nodes that read state update. A hello world with state ships 2.99 KB of JavaScript (gzip), TodoMVC 5.63 KB (Vite 8 production build, December 2026).
+- **Small output.** Static HTML is cloned from templates, and only the nodes that read state update. A hello world with state ships 3.47 KB of JavaScript (gzip), TodoMVC 5.79 KB (Vite 8 production build, December 2026).
 
 Winds takes compile-away reactivity and scoped CSS from Svelte, `bind` and event modifiers from Vue, `{expressions}` and keys from React, TypeScript-first blocks from Ripple, built-in control flow from Angular, and conventions with auto-imports from Laravel.
 
@@ -65,7 +65,7 @@ Run every check with `bun run verify`, after installing the test browsers once w
 - [x] Source maps to `.winds` files, and hot updates that keep component state
 - [x] Stores, shared by the whole app
 - [x] File-based routing: pages, layouts, error pages and `load()`
-- [ ] `<head>`, server-side rendering and static export
+- [x] `<head>`, server-side rendering with hydration (Node, Bun and any `fetch` runtime) and static export
 - [x] `winds new`, `winds make component | store` and `winds mcp`, an MCP server for AI agents
 - [ ] Page generator, and an AI evaluation suite
 - [ ] Editor extension and published benchmarks

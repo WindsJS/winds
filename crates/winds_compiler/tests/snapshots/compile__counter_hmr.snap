@@ -14,10 +14,10 @@ export default function $$Counter($$props) {
 	});
 	;
 	const $$r2 = $$t1();
-	const $$n3 = $$r2.firstChild;
-	const $$n4 = $$n3.firstChild;
-	const $$n5 = $$n3.nextSibling;
-	const $$n6 = $$n5.firstChild;
+	const $$n3 = $.child($$r2);
+	const $$n4 = $.child($$n3, true);
+	const $$n5 = $.next($$n3);
+	const $$n6 = $.child($$n5, true);
 	$$n3.$$click = (event) => {
 		count.v++;
 	};

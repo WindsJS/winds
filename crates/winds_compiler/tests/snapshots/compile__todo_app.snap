@@ -27,12 +27,12 @@ export default function $$Todo_app($$props) {
 	});
 	;
 	const $$r2 = $$t1();
-	const $$n3 = $$r2.firstChild;
-	const $$n4 = $$n3.firstChild;
-	const $$n5 = $$n3.nextSibling;
-	const $$n6 = $$n5.firstChild;
-	const $$n7 = $$n6.nextSibling;
-	const $$n8 = $$n5.nextSibling;
+	const $$n3 = $.child($$r2);
+	const $$n4 = $.child($$n3, true);
+	const $$n5 = $.next($$n3);
+	const $$n6 = $.child($$n5);
+	const $$n7 = $.next($$n6);
+	const $$n8 = $.next($$n5);
 	$.text($$n4, () => `${$.s(title.v)} (${$.s(left.v)})`);
 	$.on($$n5, "submit", (event) => {
 		event.preventDefault();
@@ -58,3 +58,40 @@ export default function $$Todo_app($$props) {
 /* css */
 
   .muted.w-16uthxu { opacity: .6 }
+
+/* ssr */
+import TodoItem from "/src/components/TodoItem.winds";
+import * as $ from "windsjs/internal/server";
+export default function $$Todo_app($$props) {
+	// src/components/TodoApp.winds
+	let title = $.prop($$props, "title", "Todos");
+	let onsave = $.prop($$props, "onsave");
+	let todos = $.state([]);
+	let text = $.state("");
+	let left = $.derived(() => todos.v.filter((t) => !t.done).length);
+	function add() {
+		todos.v.push({
+			id: crypto.randomUUID(),
+			text: text.v,
+			done: false
+		});
+		text.v = "";
+	}
+	;
+	$.user_effect(() => {
+		localStorage.todos = JSON.stringify(todos.v);
+	});
+	;
+	return "<h1 class=\"w-16uthxu\">" + $.t(title.v) + " (" + $.t(left.v) + ")</h1><form class=\"w-16uthxu\"><input placeholder=\"What next?\" class=\"w-16uthxu\"" + $.bound("", undefined, text.v) + "><button class=\"w-16uthxu\"" + $.attr("disabled", !text.v) + ">Add</button></form><!--[-->" + $.each(() => todos.v, (todo) => todo.id, (todo) => {
+		return TodoItem({
+			get todo() {
+				return todo.v;
+			},
+			ondone: (event) => {
+				onsave.v?.(todo.v);
+			}
+		});
+	}, () => {
+		return "<p class=\"muted w-16uthxu\">Nothing yet</p>";
+	}) + "<!--]-->";
+}

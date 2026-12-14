@@ -1,13 +1,15 @@
 // Vite plugin: compiles .winds files, serves their scoped CSS, auto-imports src/components/** and
-// src/stores/**, routes src/pages/**, and hot-updates components in place on the dev server.
+// src/stores/**, routes src/pages/** and renders them on the server, and hot-updates components in place.
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { compile } from './native.js'
 import { findImports, norm } from './project.js'
-import { entry } from './routes.js'
+import { entry, server as serverModule } from './routes.js'
 
 const STYLE = '?winds&type=style&lang.css'
 const ENTRY = '/@winds/entry.js'
+/** The module that renders pages on the server. */
+const SERVER = '/@winds/server.js'
 /** The page a project with src/pages and no index.html is served in. */
 const SHELL = `<!doctype html>
 <html lang="en">
@@ -32,28 +34,51 @@ export default function winds() {
   /** File → JS of its last compile, to tell a style-only edit apart. */
   const scripts = new Map()
   let hmr = false
+  let build = false
   let html = ''
+  /** The built page shell that the server renders pages into. */
+  let template = ''
 
   const scan = () => {
     imports = findImports(root)
   }
   /** The generated page stands in for index.html. */
-  const shell = () => !existsSync(html) && existsSync(path.join(root, 'src/pages'))
+  const pages = () => existsSync(path.join(root, 'src/pages'))
+  const shell = () => !existsSync(html) && pages()
 
-  const run = (code, file, hot = false) => compile(code, norm(path.relative(root, file)), imports, hot)
+  const run = (code, file, hot = false, ssr = false) => compile(code, norm(path.relative(root, file)), imports, hot, ssr)
 
   return {
     name: 'winds',
     enforce: 'pre',
-    config: (config) => ({
-      resolve: { alias: [{ find: /^~\//, replacement: path.resolve(config.root ?? '', 'src') + '/' }] },
-      // Runtime imports appear only in compiled .winds output, which the dependency scanner does not read.
-      optimizeDeps: { include: ['windsjs', 'windsjs/internal', 'windsjs/router'] },
-    }),
+    config: (config, env) => {
+      const dir = path.resolve(config.root ?? '')
+      const out = config.build?.outDir ?? 'dist'
+      template = path.resolve(dir, out, 'client/index.html')
+      // A site with pages builds twice: the browser's files, then the server that renders pages into their index.html.
+      const ssr = env.command === 'build' &&
+        existsSync(path.join(dir, 'src/pages')) && {
+          builder: {},
+          environments: {
+            // shortcut: one CSS file, linked from the page, so rendered pages are styled at once; split it per page when sites grow.
+            client: { build: { outDir: path.join(out, 'client'), cssCodeSplit: false } },
+            ssr: { build: { outDir: path.join(out, 'server'), rolldownOptions: { input: { index: SERVER } } } },
+          },
+        }
+      return {
+        resolve: { alias: [{ find: /^~\//, replacement: path.join(dir, 'src') + '/' }] },
+        // Runtime imports appear only in compiled .winds output, which the dependency scanner does not read.
+        optimizeDeps: { include: ['windsjs', 'windsjs/internal', 'windsjs/router'] },
+        // The runtime is TypeScript, which Node does not load from node_modules: the server build bundles it.
+        ssr: { noExternal: ['windsjs', 'alien-signals'] },
+        ...ssr,
+      }
+    },
     configResolved(config) {
       root = config.root
       html = path.resolve(root, 'index.html')
       hmr = config.command === 'serve' && config.server.hmr !== false
+      build = config.command === 'build'
       scan()
     },
     configureServer(server) {
@@ -68,6 +93,22 @@ export default function winds() {
         server.ws.send({ type: 'full-reload' })
       }
       server.watcher.on('add', changed).on('unlink', changed)
+      // Pages render on the server, as in production. A request for a file goes on to Vite.
+      server.middlewares.use(async (req, res, next) => {
+        const url = req.originalUrl ?? req.url ?? '/'
+        const page = req.method === 'GET' && req.headers.accept?.includes('text/html') && !/\.\w+$/.test(url.split('?')[0])
+        if (!page || !pages()) return next()
+        try {
+          const index = await server.transformIndexHtml(url, existsSync(html) ? readFileSync(html, 'utf8') : SHELL)
+          const { render } = await server.ssrLoadModule(SERVER)
+          const r = await render(new Request(new URL(url, `http://${req.headers.host ?? 'localhost'}`)), index)
+          res.writeHead(r.status, Object.fromEntries(r.headers))
+          res.end(await r.text())
+        } catch (e) {
+          server.ssrFixStacktrace(e)
+          next(e)
+        }
+      })
       // After Vite's own middleware, which serves index.html when there is one.
       return () =>
         server.middlewares.use(async (req, res, next) => {
@@ -77,11 +118,13 @@ export default function winds() {
         })
     },
     resolveId(id) {
-      if (id === ENTRY) return '\0' + ENTRY
+      if (id === ENTRY || id === SERVER) return '\0' + id
       if (id.endsWith('index.html') && path.resolve(id) === html && shell()) return html
     },
     load(id) {
       if (id === '\0' + ENTRY) return entry(root)
+      // The browser's files are built first, so the server build finds their index.html.
+      if (id === '\0' + SERVER) return serverModule(root, build ? readFileSync(template, 'utf8') : undefined)
       if (id === html && shell()) return SHELL
       if (!id.endsWith(STYLE)) return
       const file = id.slice(0, -STYLE.length)
@@ -91,7 +134,7 @@ export default function winds() {
     transform(code, id, options) {
       if (!id.endsWith('.winds')) return
       const hot = hmr && !options?.ssr
-      const out = run(code, id, hot)
+      const out = run(code, id, hot, !!options?.ssr)
       if (out.diagnostics.length) {
         const [d] = out.diagnostics
         const lines = out.diagnostics.map((d) => `${d.code} ${d.message} (${id}:${d.line}:${d.column + 1})${d.help ? `\n  help: ${d.help}` : ''}`)

@@ -1,7 +1,7 @@
 // Runtime for compiled Winds components. Not a public API: the compiler emits these calls.
 import { computed, effect, endBatch, setActiveSub, signal, startBatch } from 'alien-signals'
 
-type Fn = () => void
+export type Fn = () => void
 type Render = (() => Node | null) | null | undefined
 type Owner = Fn[] & { dead?: boolean }
 type Range = { first: Node | null; last: Node | null; dispose: Fn } | null
@@ -29,21 +29,23 @@ export function untrack<T>(fn: () => T): T {
 export function scope<T>(fn: () => T): [T, Fn] {
   const prev = owner
   const list: Owner = (owner = [])
+  const dispose = () => {
+    list.dead = true
+    while (list.length) list.pop()!()
+  }
   try {
-    return [
-      untrack(fn),
-      () => {
-        list.dead = true
-        while (list.length) list.pop()!()
-      },
-    ]
+    return [untrack(fn), dispose]
+  } catch (e) {
+    // What `fn` made before it threw stops with it.
+    dispose()
+    throw e
   } finally {
     owner = prev
   }
 }
 
 /** Runs `fn`, then the user effects it queued (the outermost call flushes). */
-function settle<T>(fn: () => T): T {
+export function settle<T>(fn: () => T): T {
   if (pending) return fn()
   const queue: Fn[] = (pending = [])
   try {
@@ -273,6 +275,41 @@ export function merge(...sources: any[]) {
   )
 }
 
+// ── Hydration hooks ─────────────────────────────────────────────────────────
+// hydrate.ts plugs in here while it runs, so that the DOM helpers take the server's nodes instead of making their own;
+// a bundle that never hydrates leaves it out.
+
+export type Hydrator = {
+  child(n: Node, text?: boolean): Node
+  next(n: Node, k: number, text?: boolean): Node
+  claim(root: Node, flags: number): Node
+  at<T>(anchor: Node, fn: () => T): T
+  adopt(parent: Node, arr: unknown[], keys: unknown[], render: any): Item[]
+}
+
+let H: Hydrator | null = null
+
+/** Sets the hydrator in use, or none; returns the one before. */
+export function hydration(h: Hydrator | null) {
+  const prev = H
+  H = h
+  return prev
+}
+
+/** Runs `fn` for the block that ends at `anchor`: while hydrating, its first run takes the server's nodes. */
+const at = <T>(anchor: Node, fn: () => T): T => (H ? H.at(anchor, fn) : fn())
+
+/** The first child of `n`. `text`: it is dynamic text. */
+export const child = (n: Node, text?: boolean): Node => (H ? H.child(n, text) : n.firstChild!)
+
+/** The `k`-th node after `n`. `text`: it is dynamic text. */
+export function next(n: Node, k = 1, text?: boolean): Node {
+  if (H) return H.next(n, k, text)
+  let p = n
+  while (k--) p = p.nextSibling!
+  return p
+}
+
 // ── DOM ─────────────────────────────────────────────────────────────────────
 
 /** Flags: 1 = one root element, 2 = SVG content. */
@@ -284,6 +321,7 @@ export function template(html: string, flags = 0): () => Node {
       t.innerHTML = flags & 2 ? `<svg>${html}</svg>` : html
       root = flags & 2 ? t.content.firstChild! : t.content
     }
+    if (H) return H.claim(root, flags)
     if (flags & 1) return root.firstChild!.cloneNode(true)
     if (flags & 2) {
       const f = document.createDocumentFragment()
@@ -319,7 +357,7 @@ export function attr(el: Element, name: string, fn: () => unknown) {
   render_effect(() => set_attr(el, name, fn()))
 }
 
-function class_str(v: unknown): string {
+export function class_str(v: unknown): string {
   if (!v) return ''
   if (typeof v === 'string') return v
   if (Array.isArray(v)) return v.map(class_str).filter(Boolean).join(' ')
@@ -339,13 +377,16 @@ export function cls(el: Element, fn: () => unknown, hash?: string) {
 
 const kebab = (k: string) => (k.startsWith('--') ? k : k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()))
 
+/** A style object as CSS text. */
+export const style_str = (v: object) =>
+  Object.entries(v)
+    .filter(([, x]) => x != null && x !== false)
+    .map(([k, x]) => `${kebab(k)}:${x}`)
+    .join(';')
+
 function set_style(el: HTMLElement, v: unknown) {
-  if (v && typeof v === 'object') {
-    el.style.cssText = Object.entries(v)
-      .filter(([, x]) => x != null && x !== false)
-      .map(([k, x]) => `${kebab(k)}:${x}`)
-      .join(';')
-  } else if (v == null || v === false) el.removeAttribute('style')
+  if (v && typeof v === 'object') el.style.cssText = style_str(v)
+  else if (v == null || v === false) el.removeAttribute('style')
   else el.setAttribute('style', String(v))
 }
 
@@ -381,6 +422,18 @@ export function listen(target: EventTarget, type: string, h: (e: Event) => void)
   const f = batched(h)
   target.addEventListener(type, f)
   own(() => target.removeEventListener(type, f))
+}
+
+/** `<head>`: its nodes go first in the document's head, so a page's title wins over its layout's, and leave with the component. */
+export function head(render: () => Node | null) {
+  // Its nodes are always new: hydrate() removed the server's.
+  const was = hydration(null)
+  try {
+    const r = insert(document.head, document.head.firstChild, render)
+    own(() => remove(r))
+  } finally {
+    H = was
+  }
 }
 
 /** One document listener per event type; it calls `node.$$type` from the target up. */
@@ -466,7 +519,7 @@ export function bind_prop(el: any, name: string, get: () => unknown, set: (v: un
 
 // ── Blocks ──────────────────────────────────────────────────────────────────
 
-function insert(parent: Node, before: Node | null, render: Render): Range {
+export function insert(parent: Node, before: Node | null, render: Render): Range {
   if (!render) return null
   const [node, dispose] = scope(render)
   let first: Node | null = null
@@ -475,12 +528,13 @@ function insert(parent: Node, before: Node | null, render: Render): Range {
     const frag = node.nodeType === 11
     first = frag ? node.firstChild : node
     last = frag ? node.lastChild : node
-    parent.insertBefore(node, before)
+    // While hydrating, the nodes are the server's and already in place.
+    if (!H) parent.insertBefore(node, before)
   }
   return { first, last, dispose }
 }
 
-function remove(r: Range) {
+export function remove(r: Range) {
   if (!r) return
   r.dispose()
   let n = r.first
@@ -506,10 +560,12 @@ function swap(anchor: Node, get: () => Render) {
   render_effect(() => {
     const r = get()
     untrack(() =>
-      settle(() => {
-        remove(cur)
-        cur = insert(anchor.parentNode!, anchor, r)
-      }),
+      settle(() =>
+        at(anchor, () => {
+          remove(cur)
+          cur = insert(anchor.parentNode!, anchor, r)
+        }),
+      ),
     )
   })
   own(() => cur?.dispose())
@@ -540,8 +596,18 @@ export function component(anchor: Node, get: () => any, props: unknown) {
 /** `<slot />`: the parent's children, or the fallback. */
 export function slot(anchor: Node, children: Render, fallback?: Render) {
   const f = children ?? fallback
-  const node = f && f()
-  if (node) anchor.parentNode!.insertBefore(node, anchor)
+  at(anchor, () => {
+    const node = f && f()
+    if (node && !H) anchor.parentNode!.insertBefore(node, anchor)
+  })
+}
+
+/** `<Comp />`: its nodes take the place of `anchor`. */
+export function replace(anchor: ChildNode, render: () => Node) {
+  at(anchor, () => {
+    const node = render()
+    if (!H) anchor.replaceWith(node)
+  })
 }
 
 export function await_block(anchor: Node, promise: () => unknown, pending: Render, then: any, fail: any) {
@@ -549,10 +615,12 @@ export function await_block(anchor: Node, promise: () => unknown, pending: Rende
   let token = 0
   const show = (r: Render) =>
     untrack(() =>
-      settle(() => {
-        remove(cur)
-        cur = insert(anchor.parentNode!, anchor, r)
-      }),
+      settle(() =>
+        at(anchor, () => {
+          remove(cur)
+          cur = insert(anchor.parentNode!, anchor, r)
+        }),
+      ),
     )
   render_effect(() => {
     const p: any = promise()
@@ -571,7 +639,7 @@ export function await_block(anchor: Node, promise: () => unknown, pending: Rende
   })
 }
 
-type Item = { k: unknown; item: State<unknown>; index: State<number>; r: Range; o: number }
+export type Item = { k: unknown; item: State<unknown>; index: State<number>; r: Range; o: number }
 
 /** Indices (into `a`) of a longest increasing run of `a`, ignoring negative entries. */
 function lis(a: number[]): Set<number> {
@@ -609,18 +677,20 @@ export function each(
     const arr: unknown[] = value == null ? [] : Array.from(value as ArrayLike<unknown>)
     const keys = key ? arr.map(key) : arr
     untrack(() =>
-      settle(() => {
-        startBatch()
-        try {
-          items = reconcile(anchor, items, arr, keys, render)
-        } finally {
-          endBatch()
-        }
-        if (arr.length) {
-          remove(fallback)
-          fallback = null
-        } else if (!fallback) fallback = insert(anchor.parentNode!, anchor, empty)
-      }),
+      settle(() =>
+        at(anchor, () => {
+          startBatch()
+          try {
+            items = H ? H.adopt(anchor.parentNode!, arr, keys, render) : reconcile(anchor, items, arr, keys, render)
+          } finally {
+            endBatch()
+          }
+          if (arr.length) {
+            remove(fallback)
+            fallback = null
+          } else if (!fallback) fallback = insert(anchor.parentNode!, anchor, empty)
+        }),
+      ),
     )
   })
   own(() => {
@@ -712,7 +782,12 @@ function instance(h: Hot, props: any): Node {
     cur?.dispose()
   })
   show(null)
-  return frag
+  if (!H) return frag
+  // The server's nodes stay in place, and the comments go around them.
+  const { first, last } = cur!
+  first!.parentNode!.insertBefore(start, first)
+  last!.parentNode!.insertBefore(end, last!.nextSibling)
+  return { nodeType: 11, firstChild: start, lastChild: end } as unknown as Node
 }
 
 // ── Stores ──────────────────────────────────────────────────────────────────

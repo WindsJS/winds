@@ -31,15 +31,22 @@ pub struct Output {
 
 /// Compiles one `.winds` file. `filename` should be root-relative with `/` so CSS hashes are stable.
 /// `autoImports` maps component names to import paths. `hmr` adds hot updates for the dev server.
+/// `ssr` compiles for the server: the component returns its HTML.
 #[napi(catch_unwind)]
 pub fn compile(
     source: String,
     filename: String,
     auto_imports: Option<HashMap<String, String>>,
     hmr: Option<bool>,
+    ssr: Option<bool>,
 ) -> Output {
     let auto_imports = auto_imports.unwrap_or_default();
-    let opts = winds_compiler::Options { filename: &filename, auto_imports: &auto_imports, hmr: hmr.unwrap_or(false) };
+    let opts = winds_compiler::Options {
+        filename: &filename,
+        auto_imports: &auto_imports,
+        hmr: hmr.unwrap_or(false),
+        ssr: ssr.unwrap_or(false),
+    };
     let out = winds_compiler::compile(&source, &opts);
     let diagnostics = out.diagnostics.into_iter().map(|d| diagnostic(&source, d)).collect();
     Output { js: out.js, map: out.map, css: out.css, diagnostics }
@@ -67,7 +74,7 @@ pub fn format(source: String) -> Formatted {
 #[napi(catch_unwind)]
 pub fn check(source: String, filename: String, auto_imports: Option<HashMap<String, String>>) -> Vec<Diagnostic> {
     let auto_imports = auto_imports.unwrap_or_default();
-    let opts = winds_lint::Options { filename: &filename, auto_imports: &auto_imports, hmr: false };
+    let opts = winds_lint::Options { filename: &filename, auto_imports: &auto_imports, hmr: false, ssr: false };
     winds_lint::check(&source, &opts).into_iter().map(|d| diagnostic(&source, d)).collect()
 }
 
@@ -83,7 +90,7 @@ pub struct Fixed {
 #[napi(catch_unwind)]
 pub fn fix(source: String, filename: String, auto_imports: Option<HashMap<String, String>>) -> Fixed {
     let auto_imports = auto_imports.unwrap_or_default();
-    let opts = winds_lint::Options { filename: &filename, auto_imports: &auto_imports, hmr: false };
+    let opts = winds_lint::Options { filename: &filename, auto_imports: &auto_imports, hmr: false, ssr: false };
     let (code, left) = winds_lint::fix(&source, &opts);
     let diagnostics = left.into_iter().map(|d| diagnostic(&code, d)).collect();
     Fixed { code, diagnostics }

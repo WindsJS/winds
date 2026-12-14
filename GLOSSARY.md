@@ -144,3 +144,18 @@ Handling an event type with one listener on the document, which calls the handle
 
 **Mount**:
 Rendering a component into an element. It returns a function that removes the component again.
+
+**Server render**:
+Rendering a page to HTML on the server, for the first page a browser loads.
+_Avoid_: prerender
+
+**Hydration**:
+Taking over the HTML of a server render in the browser: the components run again and attach to the nodes that are there instead of making new ones.
+_Avoid_: rehydration, resume
+
+**Marker**:
+A comment the server writes around each block (`<!--[-->` … `<!--]-->`) and before each list item (`<!---->`), so hydration finds where each part starts and ends.
+
+**Static export**:
+`winds build --static`: each page written as an HTML file, for a host that serves only files.
+_Avoid_: SSG

@@ -1,9 +1,12 @@
 // The router for file-based pages. It matches the URL against the table the Vite plugin builds from
 // src/pages, loads the page and its layouts, and replaces only what changed: shared layouts stay.
-// shortcut: links and patterns are from the site root, so a `base` other than / is not supported; add it with SSR.
-import { component, mount, State } from './internal.ts'
+// The server renders the first page from the same table (server.ts), and start() takes it over.
+// shortcut: links and patterns are from the site root, so a `base` other than / is not supported; add it when asked.
+import { hydrate } from './hydrate.ts'
+import { child, component, mount, next, State, template, text } from './internal.ts'
 
-type Comp = (props: any) => Node | null
+/** A component: nodes in the browser, HTML on the server. */
+type Comp = (props: any) => any
 type Params = Record<string, string>
 type Module = { default: Comp; load?: (ctx: { params: Params; url: URL; fetch: typeof fetch }) => unknown }
 type Loader = () => Promise<Module>
@@ -11,12 +14,14 @@ type Loader = () => Promise<Module>
 type Entry = { path: string; page: Loader; layouts: Loader[] }
 /** Pages from the most specific pattern down; error pages from the deepest folder up. */
 export type Table = { routes: Entry[]; errors: Entry[] }
-type View = { url: URL; params: Params; layouts: Loader[]; comps: Comp[]; props: Record<string, unknown> }
+/** What a URL shows. `status`: that of the error an error page shows. */
+export type View = { url: URL; params: Params; layouts: Loader[]; comps: Comp[]; props: Record<string, unknown>; status?: number }
 type Match = (path: string) => Params | null
 
 const here = () => new URL(location.href)
-const url = /* @__PURE__ */ new State<URL | null>(null)
-const params = /* @__PURE__ */ new State<Params>({})
+/** The URL on screen and its params. The server sets them for each page it renders. */
+export const url = /* @__PURE__ */ new State<URL | null>(null)
+export const params = /* @__PURE__ */ new State<Params>({})
 
 /** The URL on screen. Markup that reads `route.path`, `route.params` or `route.query` follows it. */
 export const route = {
@@ -55,33 +60,44 @@ function matcher(pattern: string, prefix = false): Match {
   }
 }
 
-/** The view for `to`, with its files loaded and its `load()` run. `null`: no page has that URL. */
-async function resolve(to: URL): Promise<View | null> {
+/** Sets the pages that URLs are matched against. */
+export function use(table: Table) {
+  pages = table.routes.map((r) => [r, matcher(r.path)])
+  errors = table.errors.map((r) => [r, matcher(r.path, true)])
+}
+
+/** The view for `to`, with its files loaded and its `load()` run, unless `props` is what the server rendered it with.
+ *  `null`: no page has that URL. */
+export async function resolve(to: URL, props?: object, f: typeof fetch = fetch): Promise<View | null> {
   for (const [entry, match] of pages) {
     const p = match(to.pathname)
-    if (p) return view(entry, to, p).catch((e) => fail(to, e))
+    if (p) return view(entry, to, p, props, f).catch((e) => fail(to, e))
   }
   return null
 }
 
-async function view(entry: Entry, to: URL, p: Params, props?: Record<string, unknown>): Promise<View> {
+async function view(entry: Entry, to: URL, p: Params, props?: object, f: typeof fetch = fetch): Promise<View> {
   const mods = await Promise.all([...entry.layouts, entry.page].map((l) => l()))
-  const data = props ?? (await mods[mods.length - 1].load?.({ params: p, url: to, fetch }))
+  const data = props ?? (await mods[mods.length - 1].load?.({ params: p, url: to, fetch: f }))
   return { url: to, params: p, layouts: entry.layouts, comps: mods.map((m) => m.default), props: { ...p, ...(data as object) } }
 }
 
 /** The nearest `_error.winds` for `to`, with the `status` and `message` of `e`; a heading when there is none. */
-async function fail(to: URL, e: any): Promise<View> {
+export async function fail(to: URL, e: any): Promise<View> {
   if (e?.status !== 404) console.error(e)
   const props = { status: e?.status ?? 500, message: e?.message ?? String(e) }
   const bare = { url: to, params: {}, layouts: [], comps: [Fallback], props }
   const found = errors.find(([, match]) => match(to.pathname))
-  return found ? view(found[0], to, {}, props).catch(() => bare) : bare
+  const v = found ? await view(found[0], to, {}, props).catch(() => bare) : bare
+  return { ...v, status: props.status }
 }
 
-function Fallback(p: { status: number; message: string }) {
-  const h = document.createElement('h1')
-  h.textContent = `${p.status} ${p.message}`
+const H1 = /* @__PURE__ */ template('<h1> </h1>', 1)
+
+/** The error page when there is no `_error.winds`. */
+export function Fallback(p: { status: number; message: string }) {
+  const h = H1()
+  text(child(h, true) as Text, () => `${p.status} ${p.message}`)
   return h
 }
 
@@ -108,12 +124,12 @@ function build(v: View, i: number): Comp {
   }
 }
 
-/** Where a swappable part goes. The separator keeps the first node of the range fixed. */
+const OUTLET = /* @__PURE__ */ template('<!><!>')
+
+/** Where a swappable part goes. The first comment keeps the first node of the range fixed. */
 function outlet(s: State<Comp | null>): Node {
-  const frag = document.createDocumentFragment()
-  const anchor = document.createComment('')
-  frag.append(document.createTextNode(''), anchor)
-  component(anchor, () => s.v, undefined)
+  const frag = OUTLET()
+  component(next(child(frag)), () => s.v, undefined)
   return frag
 }
 
@@ -162,10 +178,10 @@ function onclick(e: MouseEvent) {
   navigate(to.href)
 }
 
-/** Renders the page at the current URL into `target` and takes over links and the back button. The generated entry calls it. */
-export function start(table: Table, target: Element) {
-  pages = table.routes.map((r) => [r, matcher(r.path)])
-  errors = table.errors.map((r) => [r, matcher(r.path, true)])
+/** Renders the page at the current URL into `target`, or takes over the server's, and takes over links and
+ *  the back button. The generated entry calls it. */
+export async function start(table: Table, target: Element) {
+  use(table)
   history.scrollRestoration = 'manual'
   // On window, so a handler that calls preventDefault() on a link runs first.
   addEventListener('click', onclick)
@@ -173,6 +189,17 @@ export function start(table: Table, target: Element) {
     const to = here()
     if (to.pathname !== url.v?.pathname || to.search !== url.v.search) arrive(e.state)
   })
-  mount(() => outlet(root), target)
-  return arrive(history.state)
+  const boot = document.getElementById('winds-data')
+  if (!boot) {
+    mount(() => outlet(root), target)
+    return arrive(history.state)
+  }
+  // The page the server rendered, with the data it rendered it with, so load() does not run again.
+  const b = JSON.parse(boot.textContent!)
+  const at = new URL(b.url, location.href)
+  show(b.error ? await fail(at, b.error) : ((await resolve(at, b.props)) ?? (await fail(at, { status: 404, message: 'Not found' }))))
+  hydrate(() => outlet(root), target)
+  // A static file served for another URL, such as 404.html or a page with a query: show what the URL asks for.
+  const to = here()
+  if (b.url !== to.pathname + to.search) await arrive(history.state)
 }

@@ -123,6 +123,11 @@ The target of a binding must be assignable: a `state`, a prop, or a member such 
   ```
   A `@snippet` written at the top level of the markup is local to the file and can be rendered with `@render` anywhere in it.
 
+### `<head>`
+
+- `<head>` in a component adds its children, such as `<title>` and `<meta>`, to the document's `<head>` while the component is on the screen. A page's come before its layout's, so the page's `<title>` wins.
+- The server writes them into the HTML of the page. They get no scope class.
+
 ## 4. Blocks
 
 ```winds
@@ -158,7 +163,7 @@ function add(item: Item) { items.push(item) }
 - Only a `state` can be set from outside: `cart.items = []`. Other names are read-only.
 - A store has one instance, created when a file first uses it, so its state lasts from page to page. Its `effect`s run once its top level has run, and keep running.
 - A store has no props (W0318). A named export, such as `export const LIMIT = 10`, is also a module export.
-- Planned with SSR: on the server, each request gets its own instance, so data never leaks between users.
+- On the server, each page rendered gets its own instance of each store, so data never leaks between requests. The server runs `load()` before that, so `load()` cannot use a store.
 
 ## 6. Pages and routing
 
@@ -175,14 +180,17 @@ src/pages/_error.winds          → errors and unknown URLs, for its folder and 
 
 - A static name matches before a parameter, and a parameter before `[...rest]`. Two files for one URL get a warning, and the first by name is used.
 - A page receives each parameter, decoded, as a prop of the same name.
-- `export async function load({ params, url, fetch })` runs before the page shows. The object it returns is passed to the page as props, next to the parameters. It runs in the browser; with SSR it will run on the server for the first request.
+- `export async function load({ params, url, fetch })` runs before the page shows. The object it returns is passed to the page as props, next to the parameters. It runs on the server for the first page a browser loads, and in the browser on later navigation. Its result reaches the browser as JSON, so it must survive `JSON.stringify`. On the server, `fetch` takes a URL relative to the page's.
 - An error thrown in `load()` shows the nearest `_error.winds`, with the props `status` (the error's `status`, else 500) and `message`. Throw `{ status: 404, message: 'No such post' }` for a missing item. A URL with no page shows it with status 404. Without an `_error.winds`, a heading shows the status and the message.
 - Layouts nest from the outermost folder in. A layout stays on the screen, with its state, while the pages inside it change. The page is created again on each navigation.
 - A click on an `<a href>` to a page of the app shows that page without a reload. The browser handles links with `target`, `download` or `rel="external"`, links to other sites, and clicks with a modifier key. A link to a URL with no page loads it in full.
 - Built-ins, used without an import: `navigate(url, { replace })` shows a page from code. `route.path`, `route.params` and `route.query` (a `URLSearchParams`) describe the URL on the screen, and markup that reads them updates on navigation.
 - Back and forward show the page of the URL and restore its scroll position. A new page starts at the top, or at the element its `#hash` names.
 - The dev server and the build write the HTML page and the entry script, which also loads `src/app.css`. A project with its own `index.html` uses that instead: `<script type="module" src="/@winds/entry.js"></script>` starts the router, and a project without pages mounts its root component with `mount(App, document.getElementById('app'))` from `windsjs`.
-- Planned with SSR: `<head>` in a page for the title and meta tags, `load()` on the server, and static export.
+- The server renders each page to HTML, with its layouts and its `<head>` content, and the browser takes that HTML over instead of rendering it again (hydration). The dev server does the same.
+- So the logic of a page and of its components also runs on the server, once: `effect`s do not run there, and nothing updates. Use `window`, `document` and `localStorage` in an `effect` or an event handler. When the server's HTML differs from what the browser renders, the browser renders the page again and warns in the console.
+- `winds build` writes the browser's files to `dist/client`, and the server to `dist/server/index.js`. Its default export is `{ fetch(request) }`, which Bun, Deno and edge runtimes serve as it is; on Node, `serve(app, { dir: 'dist/client', port })` from `windsjs/node` serves it and the files. `winds preview` runs it. `dist/client` alone also works as a single-page app.
+- `winds build --static` also writes the HTML of each page to `dist/client`, from `/` and each page without parameters through the links they contain, and a `404.html`. Any static host can serve that folder. A file served for another URL, such as `404.html` or a page with a query, shows the page for its own URL once its script runs.
 
 ## 7. Styles
 
@@ -205,7 +213,7 @@ No config file is needed: without a `vite.config`, the `winds` CLI runs Vite wit
 
 ## 9. Tooling
 
-- `winds dev [root]`, `winds build [root]`, `winds preview [root]`: Vite 8 with the Winds plugin. They take Vite's `--port`, `--host`, `--open`, `--strictPort`, `--base`, `--mode`, `--outDir`, `--emptyOutDir` and `--sourcemap`.
+- `winds dev [root]`, `winds build [root]`, `winds preview [root]`: Vite 8 with the Winds plugin. They take Vite's `--port`, `--host`, `--open`, `--strictPort`, `--base`, `--mode`, `--outDir`, `--emptyOutDir` and `--sourcemap`. `winds build --static` also writes each page as HTML (section 6).
 - `winds dev` updates an edited component in place, without a reload. Each mounted instance re-renders and keeps the values of its `state` by name; a renamed `state` starts from its new initial value. The components inside it are created again, so their state starts over. An edit to `<style>` alone swaps the CSS and leaves the DOM as it is. An edited store keeps the values of its `state`s by name, stops the effects of its old version, and re-renders the components that use it. A new or deleted page, component or store, or `src/app.css`, reloads the page.
 - The compiled JS has a source map to the `.winds` file, so the browser's debugger and stack traces show the source. `winds build --sourcemap` writes the maps of a build.
 - `winds check [paths]` checks every `.winds` file under the paths (default: the current folder): syntax, compiler checks, lint rules and formatting. It lists each problem as `file:line:column code message` with its help line, and exits with 1 when there are problems. `--json` prints an array of `{ file, line, column, code, message, help, fixable }` instead; lines and columns start at 1, and `fixable` is there only when it is true.

@@ -1,11 +1,12 @@
-//! Event handlers: modifiers, delegation to one listener on the document, and the
-//! listeners of `<window>` and `<document>`.
+//! Event handlers: modifiers, delegation to one listener on the document, the
+//! listeners of `<window>` and `<document>`, and the content of `<head>`.
 
 use winds_syntax::{Attr, AttrKind, AttrValue, Element};
 
 use super::Gen;
 use super::code::{Code, js_str};
 use super::expr::{Kind, classify};
+use super::tree::Ns;
 
 /// Bubbling events handled by one listener on the document.
 const DELEGATED: [&str; 23] = [
@@ -46,10 +47,25 @@ pub(super) fn event_name(attr: &str) -> String {
 impl<'a> Gen<'a> {
     pub(super) fn targets(&mut self, targets: &[&'a Element], a: &mut Code) {
         for el in targets {
+            if el.name == "head" {
+                let mut head = Code::default();
+                head.s("()");
+                // The component's styles reach nothing in <head>, so its elements get no scope class.
+                let class = self.class.take();
+                let f = self.arrow(&el.children, Ns::Html, head, true);
+                self.class = class;
+                if let Some(f) = f {
+                    a.s("$.head(").append(f).s(");\n");
+                }
+                continue;
+            }
+            // The server attaches no listeners, but still reports their errors.
+            let mut skipped = Code::default();
+            let out = if self.ssr { &mut skipped } else { &mut *a };
             for attr in &el.attrs {
                 match &attr.kind {
                     AttrKind::Named { name, value, .. } if is_event(name) => {
-                        self.event(&el.name, attr, name, value, false, a);
+                        self.event(&el.name, attr, name, value, false, out);
                     }
                     _ => self.err(
                         "W0315",

@@ -22,7 +22,8 @@ impl<'a> Gen<'a> {
     }
 
     fn if_block(&mut self, x: &'a IfBlock, var: &str, ns: Ns, b: &mut Code) {
-        b.s("$.if_block(").s(var).s(", () => ");
+        self.open(b, "if_block", var);
+        b.s("() => ");
         let mut other = None;
         for (i, br) in x.branches.iter().enumerate() {
             match br.test {
@@ -37,11 +38,13 @@ impl<'a> Gen<'a> {
             self.branch(&br.body, ns, b);
             b.s(", ");
         }
-        b.s("]);\n");
+        b.s("]");
+        self.close(b);
     }
 
     fn switch_block(&mut self, x: &'a SwitchBlock, var: &str, ns: Ns, b: &mut Code) {
-        b.s("$.if_block(").s(var).s(", () => { const $$s = (").src(self.src, x.subject).s("); return ");
+        self.open(b, "if_block", var);
+        b.s("() => { const $$s = (").src(self.src, x.subject).s("); return ");
         let mut default = None;
         for (i, c) in x.cases.iter().enumerate() {
             if c.tests.is_empty() {
@@ -62,7 +65,8 @@ impl<'a> Gen<'a> {
             self.branch(&c.body, ns, b);
             b.s(", ");
         }
-        b.s("]);\n");
+        b.s("]");
+        self.close(b);
     }
 
     fn for_block(&mut self, x: &'a ForBlock, var: &str, ns: Ns, b: &mut Code) {
@@ -75,7 +79,8 @@ impl<'a> Gen<'a> {
                 Some("Write `@for (user of users)` and use `user.name` inside."),
             );
         }
-        b.s("$.each(").s(var).s(", () => (").src(self.src, x.list).s("), ");
+        self.open(b, "each", var);
+        b.s("() => (").src(self.src, x.list).s("), ");
         match x.key {
             Some(k) => {
                 b.s("(").src(self.src, x.item);
@@ -107,17 +112,18 @@ impl<'a> Gen<'a> {
             b.s(", ");
             self.branch(e, ns, b);
         }
-        b.s(");\n");
+        self.close(b);
     }
 
     fn await_block(&mut self, x: &'a AwaitBlock, var: &str, ns: Ns, b: &mut Code) {
-        b.s("$.await_block(").s(var).s(", () => (").src(self.src, x.promise).s("), ");
+        self.open(b, "await_block", var);
+        b.s("() => (").src(self.src, x.promise).s("), ");
         self.branch(&x.pending, ns, b);
         b.s(", ");
         self.bound_branch(x.then.as_ref(), ns, b);
         b.s(", ");
         self.bound_branch(x.catch.as_ref(), ns, b);
-        b.s(");\n");
+        self.close(b);
     }
 
     fn bound_branch(&mut self, br: Option<&'a (Option<Span>, Vec<Node>)>, ns: Ns, b: &mut Code) {
@@ -151,11 +157,13 @@ impl<'a> Gen<'a> {
         let Some((callee, args)) = split_call(bytes, r.expr.start as usize, r.expr.end as usize) else {
             return self.err("W0214", "`@render` needs a call", r.expr, Some("Write `@render row(item)`."));
         };
-        b.s("$.render(").s(var).s(", () => ").src(self.src, callee).s(", [");
+        self.open(b, "render", var);
+        b.s("() => ").src(self.src, callee).s(", [");
         for a in args {
             b.s("() => (").src(self.src, a).s("), ");
         }
-        b.s("]);\n");
+        b.s("]");
+        self.close(b);
     }
 
     pub(super) fn snippet(&mut self, s: &'a SnippetBlock, ns: Ns, out: &mut Code) {
@@ -196,7 +204,7 @@ impl<'a> Gen<'a> {
         out.append(head);
         match body {
             Some(c) => out.append(c),
-            None => out.s("return null;\n"),
+            None => out.s(if self.ssr { "return '';\n" } else { "return null;\n" }),
         };
         out.s("}\n");
     }

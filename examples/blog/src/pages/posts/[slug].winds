@@ -8,6 +8,9 @@ export async function load({ params }) {
 
 prop post: Post
 
+<head>
+  <title>{post.title} · Winds Blog</title>
+</head>
 <article>
   <h1>{post.title}</h1>
   <p class="date">{post.date}</p>

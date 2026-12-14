@@ -147,7 +147,7 @@ prop item: Item
 ```
 
 - Everything at the top level is public. Only a `state` can be set from outside: `cart.items = []`.
-- The whole app shares one instance. A store has no props.
+- The whole app shares one instance; on the server, each rendered page gets its own. A store has no props, and `load()` cannot use one.
 
 ## Pages
 
@@ -173,11 +173,14 @@ export async function load({ params }) {
 
 prop post: Post
 
+<head><title>{post.title}</title></head>
 <h1>{post.title}</h1>
 <a href="/">All posts</a>
 ```
 
-- `load({ params, url, fetch })` runs before the page shows; the object it returns arrives as props.
+- `load({ params, url, fetch })` runs before the page shows: on the server for the first page, then in the browser. The object it returns arrives as props, and must be plain JSON.
+- The first page also renders on the server, where `effect`s do not run: use `window`, `document` and `localStorage` only in an `effect` or an event handler.
+- `<head>` adds its `<title>` and `<meta>` to the document while the component shows. A page's title wins over its layout's.
 - `<a href="/path">` shows a page without a reload; `navigate('/path')` does it from code. `route.path`, `route.params` and `route.query` are the current URL. Use `navigate` and `route` without an import.
 - A layout stays on the screen, with its state, while its pages change.
 
@@ -203,6 +206,7 @@ prop post: Post
 | `<Link to>`, `<router-link>`, `routerLink` | `<a href="/path">` |
 | `useNavigate()`, `router.push()`, `goto()` | `navigate('/path')` |
 | `useParams()`, `$route.params` | a prop named after the parameter |
+| `<svelte:head>`, `<Helmet>`, `useHead()` | `<head>` |
 
 ## Project
 
@@ -217,7 +221,7 @@ public/           static files
 
 `winds dev`, `winds build` and `winds preview` run Vite with the Winds plugin, which writes the HTML page: no `index.html` or `vite.config` is needed.
 
-Planned, not built yet: `<head>` in pages, SSR and static export.
+With pages, `winds build` also writes a server, `dist/server/index.js` (`export default { fetch }`), that renders each page to HTML; the browser takes the HTML over. `winds preview` runs it. `winds build --static` writes every page as HTML for static hosts.
 
 ## Errors
 
