@@ -22,6 +22,7 @@ pub fn js(code: &str, filename: &str, diags: &mut Vec<Diagnostic>) -> Option<Str
             message: format!("Internal compiler error: {}", d.message),
             span: Span::default(),
             help: Some("Please report this with the file that caused it.".into()),
+            fix: Vec::new(),
         }));
         return None;
     }

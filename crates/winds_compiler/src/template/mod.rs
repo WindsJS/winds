@@ -62,7 +62,13 @@ impl<'a> Gen<'a> {
     }
 
     fn err(&mut self, code: &'static str, message: impl Into<String>, span: Span, help: Option<&str>) {
-        self.diags.push(Diagnostic { code, message: message.into(), span, help: help.map(Into::into) });
+        self.diags.push(Diagnostic {
+            code,
+            message: message.into(),
+            span,
+            help: help.map(Into::into),
+            fix: Vec::new(),
+        });
     }
 
     fn var(&mut self, prefix: &str) -> String {

@@ -175,12 +175,16 @@ impl Parser<'_> {
                 (Span::new(a, c), Span::new(d, e))
             }
             None => {
-                let help = if js::find_word(b, s0, e0, b"in").is_some() {
+                let within = js::find_word(b, s0, e0, b"in");
+                let help = if within.is_some() {
                     "Use `of`, not `in`: `@for (item of list)`."
                 } else {
                     "Write `@for (item of list; key item.id)`."
                 };
                 self.err("W0210", h, "Expected `item of list` in @for", Some(help));
+                if let Some(i) = within {
+                    self.fix(vec![Edit::new(Span::new(i, i + 2), "of")]);
+                }
                 (empty, empty)
             }
         };
@@ -203,6 +207,7 @@ impl Parser<'_> {
                         "Use `key` instead of `track`",
                         Some("Write `key item.id`."),
                     );
+                    self.fix(vec![Edit::new(Span::new(s, s + 5), "key")]);
                     key = Some(rest);
                 }
                 _ => self.err(

@@ -60,6 +60,7 @@ pub(crate) fn internal(message: &str) -> Diagnostic {
         message: format!("Internal formatter error: {message}"),
         span: Span::default(),
         help: Some("Please report this with the file that caused it.".into()),
+        fix: Vec::new(),
     }
 }
 

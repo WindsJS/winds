@@ -95,7 +95,13 @@ pub fn format(logic: &Logic, src: &str, ts: &mut Ts) -> Result<String, Vec<Diagn
 
 fn syntax_error(e: &oxc::diagnostics::OxcDiagnostic) -> Diagnostic {
     let span = e.labels.first().map_or(Span::default(), |l| Span { start: l.offset(), end: l.offset() + l.len() });
-    Diagnostic { code: "W0001", message: e.message.to_string(), span, help: e.help.as_ref().map(|h| h.to_string()) }
+    Diagnostic {
+        code: "W0001",
+        message: e.message.to_string(),
+        span,
+        help: e.help.as_ref().map(|h| h.to_string()),
+        fix: Vec::new(),
+    }
 }
 
 #[cfg(test)]

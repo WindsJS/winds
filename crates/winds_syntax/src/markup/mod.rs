@@ -35,7 +35,20 @@ pub fn parse(src: &str, start: usize, diags: &mut Vec<Diagnostic>) -> (Vec<Node>
 
 impl Parser<'_> {
     fn err(&mut self, code: &'static str, span: Span, message: impl Into<String>, help: Option<&str>) {
-        self.diags.push(Diagnostic { code, message: message.into(), span, help: help.map(Into::into) });
+        self.diags.push(Diagnostic {
+            code,
+            message: message.into(),
+            span,
+            help: help.map(Into::into),
+            fix: Vec::new(),
+        });
+    }
+
+    /// Gives the last error a fix.
+    fn fix(&mut self, edits: Vec<Edit>) {
+        if let Some(d) = self.diags.last_mut() {
+            d.fix = edits;
+        }
     }
 
     fn at(&self, c: u8) -> bool {
@@ -102,6 +115,9 @@ impl Parser<'_> {
                     format!("Unexpected closing tag </{name}>"),
                     Some("Remove it, or add the matching opening tag."),
                 );
+                if name.is_empty() {
+                    self.fix(vec![Edit::new(Span::new(save, self.pos), "")]);
+                }
                 continue;
             }
             if self.starts("<!--") {

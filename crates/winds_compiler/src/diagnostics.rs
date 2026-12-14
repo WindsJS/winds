@@ -4,7 +4,7 @@ use oxc::diagnostics::OxcDiagnostic;
 use winds_syntax::{Diagnostic, Span};
 
 pub fn error(code: &'static str, message: impl Into<String>, span: Span, help: &str) -> Diagnostic {
-    Diagnostic { code, message: message.into(), span, help: Some(help.into()) }
+    Diagnostic { code, message: message.into(), span, help: Some(help.into()), fix: Vec::new() }
 }
 
 const ERRORS: &str = include_str!("../../../spec/ERRORS.md");
@@ -23,7 +23,13 @@ pub fn from_oxc(d: &OxcDiagnostic, map: impl Fn(usize) -> usize) -> Diagnostic {
         let start = map(offset);
         Span::new(start, map(offset + len).max(start))
     });
-    Diagnostic { code: "W0001", message: d.message.to_string(), span, help: d.help.as_ref().map(|h| h.to_string()) }
+    Diagnostic {
+        code: "W0001",
+        message: d.message.to_string(),
+        span,
+        help: d.help.as_ref().map(|h| h.to_string()),
+        fix: Vec::new(),
+    }
 }
 
 #[cfg(test)]

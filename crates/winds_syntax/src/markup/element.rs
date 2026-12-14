@@ -63,6 +63,8 @@ impl Parser<'_> {
                     "Winds has no <script> tag",
                     Some("Write the logic at the top of the file, without a wrapper tag."),
                 );
+                let logic = format!("{}\n", content.of(self.src).trim());
+                self.fix(vec![Edit::new(Span::new(0, 0), logic), Edit::new(span, "")]);
             }
             let text = Node::Text(Text { span: content, parts: vec![Part::Text(content)] });
             return Some(Node::Element(Element { span, name, name_span, attrs, children: vec![text], self_closing }));

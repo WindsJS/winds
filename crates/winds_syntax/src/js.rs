@@ -1,5 +1,6 @@
 //! Just enough of a JavaScript lexer to find bracket boundaries: it skips strings,
-//! template literals, comments and regular expressions. Real parsing is done by oxc.
+//! template literals, comments, regular expressions and, in markup expressions, JSX.
+//! Real parsing is done by oxc.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tok {
@@ -11,12 +12,16 @@ pub enum Tok {
     Num,
     Comment,
     Newline,
+    /// A JSX element or fragment, a habit from React.
+    Jsx,
 }
 
 pub struct Lexer<'a> {
     b: &'a [u8],
     pub pos: usize,
     regex_ok: bool,
+    /// Skip JSX where an expression starts. Off in the logic, where `<T>(x: T) => x` is a generic arrow.
+    jsx: bool,
 }
 
 pub fn is_ident_start(c: u8) -> bool {
@@ -59,7 +64,7 @@ impl Iterator for Lexer<'_> {
 
 impl<'a> Lexer<'a> {
     pub fn new(b: &'a [u8], pos: usize) -> Self {
-        Self { b, pos, regex_ok: true }
+        Self { b, pos, regex_ok: true, jsx: false }
     }
 
     fn at(&self, i: usize) -> u8 {
@@ -72,6 +77,10 @@ impl<'a> Lexer<'a> {
         }
         let s = self.pos;
         let c = *self.b.get(s)?;
+        if c == b'<' && self.jsx && self.regex_ok && self.jsx_element() {
+            self.regex_ok = false;
+            return Some((Tok::Jsx, s, self.pos));
+        }
         let tok = match c {
             b'\n' => {
                 self.pos += 1;
@@ -188,6 +197,102 @@ impl<'a> Lexer<'a> {
         self.pos = self.pos.min(self.b.len());
     }
 
+    /// At `<`: skips `<a b="c" {...d}>…</a>`, `<a />` or `<>…</>`, or returns false and stays.
+    fn jsx_element(&mut self) -> bool {
+        let start = self.pos;
+        let ok = self.jsx_tag();
+        if !ok {
+            self.pos = start;
+        }
+        ok
+    }
+
+    fn jsx_name(&mut self) -> usize {
+        let s = self.pos;
+        while is_ident_char(self.at(self.pos)) || matches!(self.at(self.pos), b'-' | b'.' | b':') {
+            self.pos += 1;
+        }
+        self.pos - s
+    }
+
+    fn jsx_tag(&mut self) -> bool {
+        self.pos += 1;
+        if self.at(self.pos) != b'>' && !(is_ident_start(self.at(self.pos)) && self.jsx_name() > 0) {
+            return false;
+        }
+        loop {
+            while self.at(self.pos).is_ascii_whitespace() {
+                self.pos += 1;
+            }
+            match self.at(self.pos) {
+                b'/' if self.at(self.pos + 1) == b'>' => {
+                    self.pos += 2;
+                    return true;
+                }
+                b'>' => {
+                    self.pos += 1;
+                    break;
+                }
+                b'{' => {
+                    self.pos += 1;
+                    if self.skip_balanced(b'}').is_none() {
+                        return false;
+                    }
+                }
+                c if is_ident_start(c) => {
+                    self.jsx_name();
+                    if self.at(self.pos) == b'=' {
+                        self.pos += 1;
+                        match self.at(self.pos) {
+                            q @ (b'"' | b'\'') => {
+                                let Some(n) = self.b[self.pos + 1..].iter().position(|&c| c == q) else { return false };
+                                self.pos += n + 2;
+                            }
+                            b'{' => {
+                                self.pos += 1;
+                                if self.skip_balanced(b'}').is_none() {
+                                    return false;
+                                }
+                            }
+                            _ => return false,
+                        }
+                    }
+                }
+                _ => return false,
+            }
+        }
+        // Children: text, `{expr}` and elements, up to the closing tag.
+        while self.pos < self.b.len() {
+            match self.b[self.pos] {
+                b'{' => {
+                    self.pos += 1;
+                    if self.skip_balanced(b'}').is_none() {
+                        return false;
+                    }
+                }
+                b'<' if self.at(self.pos + 1) == b'/' => {
+                    self.pos += 2;
+                    self.jsx_name();
+                    while self.at(self.pos).is_ascii_whitespace() {
+                        self.pos += 1;
+                    }
+                    if self.at(self.pos) != b'>' {
+                        return false;
+                    }
+                    self.pos += 1;
+                    return true;
+                }
+                b'<' => {
+                    if !self.jsx_tag() {
+                        return false;
+                    }
+                }
+                _ => self.pos += 1,
+            }
+        }
+        false
+    }
+
     /// Consumes tokens up to and including the bracket `close` that matches depth 0.
     /// Returns the offset of that bracket, or `None` at end of input.
     pub fn skip_balanced(&mut self, close: u8) -> Option<usize> {
@@ -218,14 +323,14 @@ impl<'a> Lexer<'a> {
     }
 }
 
-/// Offset of the bracket that closes the one at `open` (`(`, `[` or `{`).
+/// Offset of the bracket that closes the one at `open` (`(`, `[` or `{`) in markup.
 pub fn matching(b: &[u8], open: usize) -> Option<usize> {
     let close = match b[open] {
         b'(' => b')',
         b'[' => b']',
         _ => b'}',
     };
-    Lexer::new(b, open + 1).skip_balanced(close)
+    Lexer { jsx: true, ..Lexer::new(b, open + 1) }.skip_balanced(close)
 }
 
 /// Splits `start..end` at `sep` bytes that are outside brackets, strings and comments.
@@ -292,6 +397,15 @@ mod tests {
         assert_eq!(close("{x.replace(/}/g, '')}"), Some(20));
         assert_eq!(close("{a / b}"), Some(6));
         assert_eq!(close("{ {} "), None);
+    }
+
+    #[test]
+    fn skips_jsx_in_markup_expressions() {
+        assert_eq!(close("{ok && <p class=\"a}\">Don't {x}</p>}"), Some(34));
+        assert_eq!(close("{xs.map((x) => <li key={x}><b>{x}</b></li>)}"), Some(43));
+        assert_eq!(close("{<>a</>}"), Some(7));
+        assert_eq!(close("{a < b ? c : d}"), Some(14));
+        assert_eq!(close("{f(<T,>(x: T) => x)}"), Some(19));
     }
 
     #[test]

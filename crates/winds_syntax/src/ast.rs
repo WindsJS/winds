@@ -19,11 +19,26 @@ impl Span {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Diagnostic {
-    /// Stable code, e.g. `W0001`. See `spec/errors/`.
+    /// Stable code, e.g. `W0001`. See `spec/ERRORS.md`.
     pub code: &'static str,
     pub message: String,
     pub span: Span,
     pub help: Option<String>,
+    /// Edits that fix the problem, applied together. Empty when no fix is safe.
+    pub fix: Vec<Edit>,
+}
+
+/// Text that replaces a span of the source; an empty span inserts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Edit {
+    pub span: Span,
+    pub text: String,
+}
+
+impl Edit {
+    pub fn new(span: Span, text: impl Into<String>) -> Self {
+        Self { span, text: text.into() }
+    }
 }
 
 #[derive(Debug, Default)]

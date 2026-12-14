@@ -41,6 +41,12 @@ impl Parser<'_> {
     /// At `{`: consumes through the matching `}` and returns the trimmed inner span.
     pub(super) fn braces(&mut self) -> Span {
         let open = self.pos;
+        // `{/if}` closes a Svelte block; read as JavaScript it would start a regular expression.
+        let word = self.b[open + 1..].iter().skip(1).take_while(|&&c| js::is_ident_char(c)).count();
+        if self.b.get(open + 1) == Some(&b'/') && word > 0 && self.b.get(open + 2 + word) == Some(&b'}') {
+            self.pos = open + 3 + word;
+            return Span::new(open + 1, open + 2 + word);
+        }
         match js::matching(self.b, open) {
             Some(close) => {
                 self.pos = close + 1;

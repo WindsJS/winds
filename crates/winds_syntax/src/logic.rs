@@ -12,7 +12,10 @@ const OPERATOR_WORDS: [&[u8]; 8] = [b"as", b"satisfies", b"in", b"of", b"instanc
 /// Does markup start at `i`? (`<tag`, `<!--` or an `@` block.)
 pub fn markup_starts(b: &[u8], i: usize) -> bool {
     match b.get(i) {
-        Some(b'<') => b.get(i + 1).is_some_and(|c| c.is_ascii_alphabetic()) || b[i..].starts_with(b"<!--"),
+        // `<>` is a React fragment: markup, so the lint can rewrite it.
+        Some(b'<') => {
+            b.get(i + 1).is_some_and(|&c| c.is_ascii_alphabetic() || c == b'>') || b[i..].starts_with(b"<!--")
+        }
         Some(b'@') => BLOCKS
             .iter()
             .any(|kw| b[i + 1..].starts_with(kw) && !b.get(i + 1 + kw.len()).is_some_and(|&c| is_ident_char(c))),
@@ -82,6 +85,7 @@ pub fn parse(src: &str, diags: &mut Vec<Diagnostic>) -> Logic {
                             message: "`prop` is only allowed at the top level".into(),
                             span: d.span,
                             help: Some("Move this prop declaration out of the function or block.".into()),
+                            fix: Vec::new(),
                         });
                     }
                     decls.push(d);
@@ -104,6 +108,7 @@ pub fn parse(src: &str, diags: &mut Vec<Diagnostic>) -> Logic {
                     message: "Unclosed bracket in the logic section".into(),
                     span: Span::new(0, end),
                     help: Some("Close every `(`, `[` and `{` before the markup starts.".into()),
+                    fix: Vec::new(),
                 });
                 decls.retain(|d| (d.span.end as usize) <= end);
                 break;
