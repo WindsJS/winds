@@ -185,12 +185,30 @@ export class Derived<T> {
   }
 }
 
+/** `state x = 0`: a value that is never an object, so it needs no proxy. */
+export class Cell<T> {
+  #s: Sig<T>
+  constructor(v: T) {
+    this.#s = signal(v) as Sig<T>
+  }
+  get v(): T {
+    return this.#s()
+  }
+  set v(x: T) {
+    this.#s(x)
+  }
+}
+
 /** `state x = v`. In dev, `name` lets a hot update give the new version the old value. */
-export function state<T>(v?: T, name?: string): State<T> {
-  if (!states || name === undefined) return new State(v as T)
+export const state = <T>(v?: T, name?: string): State<T> => keep(State, v, name)
+/** `state x = 0`, `= ''` or `= false`, with no type: a state the compiler knows holds no object. */
+export const cell = <T>(v?: T, name?: string): Cell<T> => keep(Cell, v, name)
+
+function keep<S extends { v: unknown }>(Kind: new (v: any) => S, v: unknown, name?: string): S {
+  if (!states || name === undefined) return new Kind(v)
   let key = name
   for (let i = 1; states.has(key); i++) key = `${name}#${i}`
-  const s = new State((restore?.has(key) ? restore.get(key) : v) as T)
+  const s = new Kind(restore?.has(key) ? restore.get(key) : v)
   states.set(key, s)
   return s
 }
@@ -733,7 +751,7 @@ type Hot = { fn: Comp; wrap: Comp; live: Set<Fn> }
 
 const hot = new Map<string, Hot>()
 /** States of the hot instance being rendered, by name. */
-let states: Map<string, State<unknown>> | null = null
+let states: Map<string, { v: unknown }> | null = null
 /** Values those states start with instead of their initial ones. */
 let restore: Map<string, unknown> | null = null
 
@@ -758,7 +776,7 @@ function instance(h: Hot, props: any): Node {
   const frag = document.createDocumentFragment()
   frag.append(start, end)
   let cur: Range = null
-  let mine = new Map<string, State<unknown>>()
+  let mine = new Map<string, { v: unknown }>()
   const show = (values: Map<string, unknown> | null) => {
     const prev = [states, restore] as const
     states = mine = new Map()
@@ -793,14 +811,14 @@ function instance(h: Hot, props: any): Node {
 // ── Stores ──────────────────────────────────────────────────────────────────
 
 /** Dev: the states of each store file by name, and the disposer of its effects. */
-const stores = new Map<string, [Map<string, State<unknown>>, Fn]>()
+const stores = new Map<string, [Map<string, { v: unknown }>, Fn]>()
 
 /** A store: what `make` returns. Its effects run once its top level has run, and no component owns them.
  *  Dev: `id` names its file, so a new version starts from the old one's values and stops its effects. */
 export function store<T>(make: () => T, id?: string): T {
   const old = id === undefined ? undefined : stores.get(id)
   const prev = [states, restore] as const
-  const mine = new Map<string, State<unknown>>()
+  const mine = new Map<string, { v: unknown }>()
   states = id === undefined ? null : mine
   restore = old ? new Map(untrack(() => [...old[0]].map(([k, s]) => [k, s.v] as const))) : null
   try {

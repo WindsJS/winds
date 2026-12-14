@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use oxc::allocator::Allocator;
 use oxc::ast::AstKind;
-use oxc::ast::ast::BindingPattern;
+use oxc::ast::ast::{BindingPattern, Expression, UnaryOperator};
 use oxc::parser::Parser;
 use oxc::semantic::{AstNodes, Scoping, Semantic, SemanticBuilder, SymbolId};
 use oxc::span::GetSpan;
@@ -102,13 +102,14 @@ fn declarations(module: &Module, nodes: &AstNodes, diags: &mut Vec<Diagnostic>) 
                     let (open, close, empty): (String, String, String) = match kind {
                         DeclKind::State => {
                             syms.insert(id.symbol_id(), Sym::Value);
+                            // A literal with no type never holds an object: it skips the proxy, which a bundle without object state leaves out.
+                            let plain = d.type_annotation.is_none() && d.init.as_ref().is_some_and(primitive);
+                            let open = if plain { "$.cell(" } else { "$.state(" };
                             match module.hmr {
-                                true => (
-                                    "$.state(".into(),
-                                    format!(", '{name}')"),
-                                    format!(" = $.state(undefined, '{name}')"),
-                                ),
-                                false => ("$.state(".into(), ")".into(), " = $.state()".into()),
+                                true => {
+                                    (open.into(), format!(", '{name}')"), format!(" = $.state(undefined, '{name}')"))
+                                }
+                                false => (open.into(), ")".into(), " = $.state()".into()),
                             }
                         }
                         DeclKind::Derived => {
@@ -159,6 +160,21 @@ fn declarations(module: &Module, nodes: &AstNodes, diags: &mut Vec<Diagnostic>) 
         edits.push((end, 1, format!(" = $.rest($$props, [{}])", props.join(", "))));
     }
     (edits, syms)
+}
+
+/// A number, string or boolean literal, a negative number, or a template, which is always a string.
+fn primitive(e: &Expression) -> bool {
+    match e {
+        Expression::NumericLiteral(_)
+        | Expression::StringLiteral(_)
+        | Expression::BooleanLiteral(_)
+        | Expression::BigIntLiteral(_)
+        | Expression::TemplateLiteral(_) => true,
+        Expression::UnaryExpression(u) => {
+            u.operator == UnaryOperator::UnaryNegation && matches!(u.argument, Expression::NumericLiteral(_))
+        }
+        _ => false,
+    }
 }
 
 /// Each read or write of a reactive symbol: `x` → `x.v`, or `x()` for a snippet parameter.

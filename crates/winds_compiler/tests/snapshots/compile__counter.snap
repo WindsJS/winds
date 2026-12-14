@@ -6,7 +6,7 @@ import { untrack } from "windsjs";
 import * as $ from "windsjs/internal";
 const $$t1 = $.template("<button> </button><p> </p>");
 export default function $$Counter($$props) {
-	let count = $.state(0);
+	let count = $.cell(0);
 	let double = $.derived(() => count.v * 2);
 	$.user_effect(() => {
 		const id = setInterval(() => count.v++, 1e3);
@@ -30,7 +30,7 @@ $.delegate(["click"]);
 import { untrack } from "windsjs";
 import * as $ from "windsjs/internal/server";
 export default function $$Counter($$props) {
-	let count = $.state(0);
+	let count = $.cell(0);
 	let double = $.derived(() => count.v * 2);
 	$.user_effect(() => {
 		const id = setInterval(() => count.v++, 1e3);

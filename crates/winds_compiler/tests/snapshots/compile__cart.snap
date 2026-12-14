@@ -6,7 +6,7 @@ export const CURRENCY = "USD";
 import * as $ from "windsjs/internal";
 export default $.store(() => {
 	let items = $.state([]);
-	let coupon = $.state("");
+	let coupon = $.cell("");
 	let total = $.derived(() => items.v.reduce((sum, i) => sum + i.price * i.qty, 0));
 	const tax = .07;
 	let saved = 0;

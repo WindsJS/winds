@@ -2,7 +2,7 @@
 // A block is written between <!--[--> and <!--]-->, and each list item after <!---->: hydrate() reads them.
 import { class_str, style_str } from './internal.ts'
 
-export { merge, prop, rest, state } from './internal.ts'
+export { cell, merge, prop, rest, state } from './internal.ts'
 
 type Html = (() => string) | null | undefined
 type Render = { stores: Map<unknown, unknown>; head: string[] }

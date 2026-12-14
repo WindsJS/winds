@@ -11,7 +11,7 @@ export default function $$Todo_app($$props) {
 	let title = $.prop($$props, "title", "Todos");
 	let onsave = $.prop($$props, "onsave");
 	let todos = $.state([]);
-	let text = $.state("");
+	let text = $.cell("");
 	let left = $.derived(() => todos.v.filter((t) => !t.done).length);
 	function add() {
 		todos.v.push({
@@ -67,7 +67,7 @@ export default function $$Todo_app($$props) {
 	let title = $.prop($$props, "title", "Todos");
 	let onsave = $.prop($$props, "onsave");
 	let todos = $.state([]);
-	let text = $.state("");
+	let text = $.cell("");
 	let left = $.derived(() => todos.v.filter((t) => !t.done).length);
 	function add() {
 		todos.v.push({
