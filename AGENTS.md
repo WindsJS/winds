@@ -25,7 +25,7 @@ Then read the `.snap` diff line by line: it is the review of your change. A new 
 - **Names.** The compiler imports the runtime as `$` from `windsjs/internal`, and every name it generates starts with `$$`. User code that declares `$` gets W0307.
 - **Explicit ownership.** The runtime renders inside `scope()` with tracking off. Every effect, listener and child block registers its disposer with the current owner. User `effect`s are queued until their nodes are in the document.
 - **Stable ranges.** A fragment that starts with an anchor gets a leading separator node, so the first and last nodes of a block's range stay fixed while it updates.
-- **Spec first.** A language change updates `spec/SPEC.md` in the same commit. The spec is what users and AI agents learn Winds from.
+- **Spec first.** A language change updates `spec/SPEC.md` and `spec/llms.txt` in the same commit. The spec is what users and AI agents learn Winds from.
 
 ## Diagnostics
 

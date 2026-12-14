@@ -1,0 +1,161 @@
+# Winds
+
+> Winds is a compiled front-end framework. A `.winds` file is one component: TypeScript logic, then HTML markup with `{expressions}` and `@` blocks, then an optional scoped `<style>`. The compiler outputs DOM code that fine-grained signals update. No virtual DOM, no hooks, no `.value`, no wrapper tags.
+
+Write only the forms on this page. The full spec is `spec/SPEC.md`.
+
+## A component
+
+```winds
+import type { Todo } from '~/lib/todo'
+
+prop todo: Todo
+prop onremove: () => void
+state editing = false
+state draft = ''
+derived blank = draft.trim() === ''
+
+function save() {
+  if (blank) onremove()
+  else todo.title = draft
+  editing = false
+}
+
+effect { if (editing) document.title = draft }
+
+<li class={{ done: todo.done, editing }}>
+  <input type="checkbox" bind={todo.done} />
+  <label ondblclick={editing = true}>{todo.title}</label>
+  @if (editing) {
+    <input bind={draft} onkeydown.enter={save()} onkeydown.esc={editing = false} />
+  }
+  <button onclick={onremove()}>Delete</button>
+</li>
+
+<style>
+  .done label { text-decoration: line-through }
+</style>
+```
+
+- Order: logic, markup, style. Markup starts at the first line that begins with a tag, `<!--` or an `@` block, so put text inside an element.
+- The file name is the component name: `TodoItem.winds` is `<TodoItem />`.
+- Components in `src/components/**` need no import. `~/` is `src/`.
+
+## Logic: TypeScript plus four keywords
+
+| Write | Meaning |
+|---|---|
+| `prop name: T` | required prop |
+| `prop name = v` | optional prop with a default |
+| `prop name?: T` | optional prop, `undefined` when not passed |
+| `prop ...rest` | every attribute that is not a declared prop |
+| `state x = v` | reactive state; deep, so `list.push(x)` and `user.name = 'A'` update the page |
+| `derived x = expr` | read-only value computed from state and props; lazy and cached |
+| `effect { … }` | runs after mount, then whenever state it read changes; `return () => …` inside it is the cleanup |
+
+- Read and assign reactive names as plain variables: `count++`, `todos = todos.filter((t) => !t.done)`.
+- `prop` is top level only. `state`, `derived` and `effect` also work inside functions, for reusable logic.
+- A reactive declaration takes one plain name: `state user = …`, then `user.name`.
+- `untrack(() => expr)` reads state without subscribing. It needs no import.
+- `$` and names that start with `$$` belong to the compiler.
+
+## Markup
+
+- `{expr}` prints text. `null`, `undefined` and `false` print nothing. Text is never parsed as HTML; `innerHTML={html}` sets trusted HTML.
+- Attributes: `title="text"`, `disabled={!text}`, `href="/users/{id}"`, shorthand `{title}`, spread `{...rest}`. `false`, `null` and `undefined` remove the attribute.
+- `class` takes a string, an array or an object: `class={['btn', { active: on }]}`. `style` takes a string or an object: `style={{ color, fontSize: size + 'px' }}`.
+- `ref={el}` assigns the DOM element to `el`, a `state` or a `let`.
+- Comments are `<!-- -->`.
+
+### Events
+
+- `on<event>` in lowercase: `onclick`, `oninput`, `onkeydown`.
+- A function, member or arrow is called with the event: `onclick={save}`, `onclick={cart.add}`, `onclick={(e) => …}`. Anything else is a statement that runs on the event, with `event` in scope: `onclick={count++}`, `onclick={remove(todo)}`.
+- Modifiers: `.prevent .stop .once .self .capture .passive`, and keys `.enter .esc .space .tab .up .down .left .right`, as in `onsubmit.prevent={add}`.
+- `<window onresize={…} />` and `<document onvisibilitychange={…} />` listen globally.
+- On a component, `onremove={remove(todo)}` passes a callback. The child declares `prop onremove: () => void` and calls `onremove()`.
+
+### Binding
+
+- `bind={x}` binds the element's natural value: the text of inputs, `<textarea>` and `<select>` (an array for `multiple`), a number for `type="number"` and `"range"`, `checked` for a checkbox (a group when `x` is an array), the chosen `value` for radios, `files` for `type="file"`.
+- `bind:prop={x}` binds another property, as in `<dialog bind:open={show}>`. On a component it makes that prop two-way.
+- The target must be assignable: a `state`, a prop or a member like `todo.done`.
+
+### Components
+
+- A PascalCase variable renders whichever component it holds: `<View />` with `state View = Home`.
+- Children render where the child writes `<slot />`. `<slot>Fallback</slot>` shows when there are none.
+- A snippet is named markup with parameters:
+
+```winds
+<!-- parent -->
+<List items={users}>
+  @snippet row(user) { <b>{user.name}</b> }
+</List>
+
+<!-- List.winds -->
+import type { Snippet } from 'windsjs'
+prop items: User[]
+prop row: Snippet<[User]>
+
+<ul>
+  @for (item of items) { <li>@render row(item)</li> }
+</ul>
+```
+
+A `@snippet` at the top level of the markup is local to its file and renders with `@render` anywhere in it.
+
+## Blocks
+
+```winds
+@if (user) { <p>Hi {user.name}</p> } @else if (guest) { <p>Hi guest</p> } @else { <a href="/login">Log in</a> }
+
+@for (todo of todos; key todo.id; index i) { <li>{i + 1}. {todo.title}</li> } @empty { <p>Nothing yet</p> }
+
+@switch (status) {
+  @case ('open') { <b>Open</b> }
+  @case ('done', 'closed') { <i>Closed</i> }
+  @default { <span>Unknown</span> }
+}
+
+@await (fetchUser()) { <p>Loading…</p> } @then (user) { <p>{user.name}</p> } @catch (err) { <p>{err.message}</p> }
+```
+
+- `key` defaults to the item itself; give an id when objects get replaced. `index` names the position.
+- `@switch` compares with `===`. `@then` and `@catch` are optional.
+
+## Styles
+
+`<style>` is scoped: its selectors match only this component's elements. `:global(.x)` matches anywhere.
+
+## Habits from other frameworks
+
+| Instead of | Write |
+|---|---|
+| `className`, `htmlFor` | `class`, `for` |
+| `onClick`, `@click`, `on:click`, `(click)` | `onclick={…}` |
+| `useState`, `ref()`, `$state`, `signal()` | `state x = v` |
+| `useMemo`, `computed()`, `$derived` | `derived x = expr` |
+| `useEffect`, `watchEffect`, `$effect` | `effect { … }` |
+| `{ok && <X />}`, `v-if`, `{#if}`, `*ngIf` | `@if (ok) { <X /> }` |
+| `.map()`, `v-for`, `{#each}`, `*ngFor` | `@for (x of xs; key x.id) { … }` |
+| `v-model`, `[(ngModel)]` | `bind={x}` |
+| `{{ x }}` | `{x}` |
+| `<script>`, `<template>` wrappers | logic first, then markup |
+
+## Project
+
+```
+index.html        page shell; its script runs mount(App, document.getElementById('app'))
+src/components/   components, used by file name
+src/lib/          plain TypeScript, imported as ~/lib/…
+public/           static files
+```
+
+`mount` comes from `windsjs`. `winds dev`, `winds build` and `winds preview` run Vite with the Winds plugin; a `vite.config` is optional.
+
+Planned, not built yet: stores (`src/stores/`), file-based routing (`src/pages/`, `load()`, `<head>`), SSR and static export, and `winds check`, `winds fmt`, `winds lint --fix`, `winds explain`.
+
+## Errors
+
+Each error has a code `W####`, the exact place, and a `help` line that says what to write instead. Apply the help.
