@@ -114,6 +114,7 @@ The target of a binding must be assignable: a `state`, a prop, or a member such 
   </List>
 
   <!-- List.winds -->
+  import type { Snippet } from 'windsjs'
   prop items: User[]
   prop row: Snippet<[User]>
   <ul>
@@ -142,7 +143,7 @@ The target of a binding must be assignable: a `state`, a prop, or a member such 
 - `@switch` compares with `===`. A `@case` can list several values.
 - `@await` shows its first part while the promise is pending. `@then` and `@catch` are optional.
 
-## 5. Stores
+## 5. Stores (Phase 3)
 
 A `.winds` file in `src/stores/` with no markup is a store. It is imported automatically under its file name.
 
@@ -153,7 +154,7 @@ derived total = items.reduce((sum, i) => sum + i.price * i.qty, 0)
 function add(item: Item) { items.push(item) }
 ```
 
-Everything at a store's top level is public. On the server each request gets its own instance (Phase 3).
+Everything at a store's top level is public. On the server each request gets its own instance.
 
 ## 6. Pages and routing (Phase 3)
 
@@ -170,26 +171,27 @@ src/pages/_error.winds          → not found and errors
 - `<a href="/internal">` links navigate without a reload.
 - Built-ins, imported automatically: `navigate(url)`, `route` (`.path`, `.params`, `.query`), `untrack`.
 
-Until Phase 3 lands, the app entry is `src/pages/index.winds`.
+Until Phase 3 lands, the project has its own `index.html`, whose script mounts the root component with `mount(App, document.getElementById('app'))` from `windsjs`.
 
 ## 7. Styles
 
 - `<style>` is scoped: selectors only match elements of this component. `:global(.x)` matches anywhere.
-- Tailwind v4 works through `src/app.css` containing `@import "tailwindcss";`. `src/app.css` is loaded automatically when it exists.
+- Global CSS lives in `src/app.css`, which the entry script imports until Phase 3 loads it automatically. `winds new` (Phase 4) sets it up with Tailwind v4's `@import "tailwindcss";`.
 
 ## 8. Project layout
 
 ```
-src/pages/        routes (Phase 3); src/pages/index.winds is the entry
+src/pages/        routes (Phase 3)
 src/components/   components, auto-imported by file name
-src/stores/       stores, auto-imported by file name
+src/stores/       stores, auto-imported by file name (Phase 3)
 src/lib/          plain TypeScript, imported as ~/lib/…
 src/app.css       global CSS
 public/           static files
+index.html        page shell, until Phase 3 generates it
 AGENTS.md         instructions for AI agents
 ```
 
-No config file is needed. `index.html` is generated when the project has none.
+No config file is needed: without a `vite.config`, the `winds` CLI runs Vite with the Winds plugin.
 
 ## 9. Tooling
 
