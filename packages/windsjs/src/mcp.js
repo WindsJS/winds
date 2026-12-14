@@ -51,12 +51,12 @@ const tools = {
   },
   make: {
     description:
-      'Adds src/components/<Name>.winds, which any file uses as <Name />, or src/stores/<name>.winds, which any file uses as `name`. Never replaces a file.',
+      'Adds src/components/<Name>.winds, which any file uses as <Name />; src/stores/<name>.winds, which any file uses as `name`; or src/pages/<path>.winds, the page for that URL. Never replaces a file.',
     inputSchema: {
       type: 'object',
       properties: {
-        kind: { type: 'string', enum: ['component', 'store'] },
-        name: { type: 'string', description: 'PascalCase for a component, camelCase for a store.' },
+        kind: { type: 'string', enum: ['component', 'store', 'page'] },
+        name: { type: 'string', description: 'PascalCase for a component, camelCase for a store, a path such as users/[id] for a page.' },
       },
       required: ['kind', 'name'],
     },

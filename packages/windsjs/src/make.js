@@ -88,6 +88,21 @@ export function project(dir) {
   return Object.keys(files)
 }
 
+/** A page titled after its path, with a prop for each of its parameters; or a layout or an error page. */
+function page(route) {
+  const segs = route.split('/')
+  if (segs.at(-1) === '_layout') return '<main>\n  <slot />\n</main>\n'
+  if (segs.at(-1) === '_error') return 'prop status: number\nprop message: string\n\n<h1>{status}</h1>\n<p>{message}</p>\n'
+  const params = segs.flatMap((s) => /^\[(?:\.\.\.)?(\w+)\]$/.exec(s)?.[1] ?? [])
+  const word = segs.filter((s) => s[0] !== '[' && s !== 'index').at(-1) ?? 'home'
+  const title = word[0].toUpperCase() + word.slice(1).replaceAll('-', ' ')
+  const props = params.map((p) => `prop ${p}: string\n`).join('')
+  return `${props}${props && '\n'}<head>\n  <title>${title}</title>\n</head>\n\n<h1>${title}</h1>\n${params.map((p) => `<p>{${p}}</p>\n`).join('')}`
+}
+
+// A folder or file name, a parameter, or a rest parameter, a layout or an error page at the end.
+const PAGE = /^(?:(?:[a-z0-9][a-z0-9-]*|\[\w+\])\/)*(?:[a-z0-9][a-z0-9-]*|\[\w+\]|\[\.\.\.\w+\]|_layout|_error)$/
+
 const kinds = {
   component: {
     name: [/^[A-Z][A-Za-z0-9]*$/, 'PascalCase, such as TodoItem'],
@@ -99,16 +114,18 @@ const kinds = {
     folder: 'src/stores',
     text: () => 'state items: string[] = []\nderived count = items.length\n\nfunction add(item: string) {\n  items.push(item)\n}\n',
   },
+  page: { name: [PAGE, 'a path such as about, users/[id], docs/[...path] or users/_layout'], folder: 'src/pages', text: page },
 }
 
-/** Writes `src/components/<Name>.winds` or `src/stores/<name>.winds` under `root` and returns its path; never replaces a file. */
+/** Writes `src/components/<Name>.winds`, `src/stores/<name>.winds` or `src/pages/<path>.winds` under `root` and returns its path; never replaces a file. */
 export function make(root, kind, name) {
   const k = kinds[kind]
-  if (!k) throw new Error(`winds make adds a component or a store. Got "${kind ?? ''}".`)
+  if (!k) throw new Error(`winds make adds a component, a store or a page. Got "${kind ?? ''}".`)
+  if (kind === 'page') name = name?.replace(/^\//, '') || 'index'
   const [pattern, example] = k.name
   if (!pattern.test(name ?? '')) throw new Error(`A ${kind} name is ${example}. Got "${name ?? ''}".`)
   const file = path.join(root, k.folder, `${name}.winds`)
-  const known = findImports(root)[name]
+  const known = kind !== 'page' && findImports(root)[name]
   if (known || existsSync(file)) throw new Error(`${name} already exists: ${known ?? norm(path.relative(process.cwd(), file))}.`)
   write(file, k.text(name))
   return file

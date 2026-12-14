@@ -66,8 +66,8 @@ Run every check with `bun run verify`, after installing the test browsers once w
 - [x] Stores, shared by the whole app
 - [x] File-based routing: pages, layouts, error pages and `load()`
 - [x] `<head>`, server-side rendering with hydration (Node, Bun and any `fetch` runtime) and static export
-- [x] `winds new` (with Tailwind CSS v4), `winds make component | store` and `winds mcp`, an MCP server for AI agents
-- [ ] Page generator, and an AI evaluation suite
+- [x] `winds new` (with Tailwind CSS v4), `winds make component | store | page` and `winds mcp`, an MCP server for AI agents
+- [ ] An AI evaluation suite
 - [ ] Editor extension and published benchmarks
 
 ## License

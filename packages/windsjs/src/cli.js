@@ -19,6 +19,7 @@ Commands:
   new <folder>             Create a project, styled with Tailwind CSS
   make component <Name>    Add src/components/<Name>.winds
   make store <name>        Add src/stores/<name>.winds
+  make page <path>         Add src/pages/<path>.winds, such as users/[id]
   mcp                      Serve the tools to AI agents over MCP (stdio)
   help                     Show this help
 
@@ -100,7 +101,7 @@ const commands = {
     console.log(`Created ${files.length} files in ${args[0]}. Next:\n\n  cd ${args[0]}\n  ${pm} install\n  ${pm} run dev`)
   },
   async make() {
-    if (args[0] !== 'component' && args[0] !== 'store') return fail('Usage: winds make component <Name>, or winds make store <name>.')
+    if (!['component', 'store', 'page'].includes(args[0])) return fail('Usage: winds make component <Name>, winds make store <name>, or winds make page <path>.')
     const { make } = await import('./make.js')
     const { norm, projectRoot } = await import('./project.js')
     console.log(`Created ${norm(path.relative(process.cwd(), make(projectRoot(), args[0], args[1])))}`)
