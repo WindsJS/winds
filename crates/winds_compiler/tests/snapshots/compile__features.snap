@@ -1,0 +1,137 @@
+---
+source: crates/winds_compiler/tests/compile.rs
+expression: snap
+---
+import Card from "/src/components/Card.winds";
+import { format } from "~/lib/format";
+import * as $ from "windsjs/internal";
+const $$t1 = $.template("<section><h2 title=\"Greeting &amp; more\" class=\"w-1x6nvhh\"> </h2><button class=\"w-1x6nvhh\">Toggle</button><input class=\"w-1x6nvhh\"><dialog class=\"w-1x6nvhh\">Hello <b class=\"w-1x6nvhh\"> </b>!</dialog><!><!><!><!><!></section>", 1);
+const $$t15 = $.template("<small class=\"w-1x6nvhh\"> </small>", 1);
+const $$t18 = $.template("<p class=\"w-1x6nvhh\">Body</p>", 1);
+const $$t20 = $.template("Fallback");
+const $$t22 = $.template("<p class=\"w-1x6nvhh\">A</p>", 1);
+const $$t24 = $.template("<p class=\"w-1x6nvhh\">B or C</p>", 1);
+const $$t26 = $.template("<p class=\"w-1x6nvhh\">Other</p>", 1);
+const $$t28 = $.template("<p class=\"w-1x6nvhh\">Loading…</p>", 1);
+const $$t30 = $.template("<pre class=\"w-1x6nvhh\"> </pre>", 1);
+const $$t33 = $.template("<p class=\"w-1x6nvhh\"> </p>", 1);
+const $$t36 = $.template("<span class=\"w-1x6nvhh\"> </span>", 1);
+export default function features($$props) {
+	let user = $.prop($$props, "user");
+	let onclose = $.prop($$props, "onclose");
+	let rest = $.rest($$props, ["user", "onclose"]);
+	let open = $.state(false);
+	let tags = $.state([]);
+	let choice = $.state("a");
+	let el = $.state();
+	let title = $.derived(() => `Hi ${user.v.name}`);
+	function toggle() {
+		open.v = !open.v;
+	}
+	;
+	const $$r2 = $$t1();
+	const $$n3 = $$r2.firstChild;
+	const $$n4 = $$n3.firstChild;
+	const $$n5 = $$n3.nextSibling;
+	const $$n6 = $$n5.nextSibling;
+	const $$n7 = $$n6.nextSibling;
+	const $$n8 = $$n7.firstChild.nextSibling;
+	const $$n9 = $$n8.firstChild;
+	const $$n10 = $$n7.nextSibling;
+	const $$n11 = $$n10.nextSibling;
+	const $$n12 = $$n11.nextSibling;
+	const $$n13 = $$n12.nextSibling;
+	const $$n14 = $$n13.nextSibling;
+	$.listen(window, "keydown", (event) => {
+		if (event.key !== "Escape") return;
+		open.v = false;
+	});
+	$.cls($$r2, () => ({ open: open.v }), "w-1x6nvhh");
+	$.style($$r2, () => ({ color: open.v ? "red" : "blue" }));
+	$.spread($$r2, () => rest, "w-1x6nvhh");
+	$.text($$n4, () => title.v);
+	$$n5.$$click = toggle;
+	$.on($$n5, "mouseenter", () => console.log("hi"), { once: true });
+	$$n6.$$keydown = (event) => {
+		if (event.key !== "Enter") return;
+		event.preventDefault();
+		toggle();
+	};
+	$.text($$n9, () => user.v.name);
+	{
+		function footer(n) {
+			const $$r16 = $$t15();
+			const $$n17 = $$r16.firstChild;
+			$.text($$n17, () => `${$.s(n())} tags`);
+			return $$r16;
+		}
+		$$n10.replaceWith(Card({
+			title: "Tags",
+			get count() {
+				return tags.v.length;
+			},
+			get open() {
+				return open.v;
+			},
+			onclose: (event) => {
+				onclose.v?.();
+			},
+			footer,
+			children: () => {
+				const $$r19 = $$t18();
+				return $$r19;
+			}
+		}));
+	}
+	$.slot($$n11, $$props.children, () => {
+		const $$r21 = $$t20();
+		return $$r21;
+	});
+	$.if_block($$n12, () => {
+		const $$s = choice.v;
+		return $$s === "a" ? 0 : $$s === "b" || $$s === "c" ? 1 : 2;
+	}, [
+		() => {
+			const $$r23 = $$t22();
+			return $$r23;
+		},
+		() => {
+			const $$r25 = $$t24();
+			return $$r25;
+		},
+		() => {
+			const $$r27 = $$t26();
+			return $$r27;
+		}
+	]);
+	$.await_block($$n13, () => fetch("/api").then((r) => r.json()), () => {
+		const $$r29 = $$t28();
+		return $$r29;
+	}, (data) => {
+		const $$r31 = $$t30();
+		const $$n32 = $$r31.firstChild;
+		$.text($$n32, () => JSON.stringify(data.v));
+		return $$r31;
+	}, (err) => {
+		const $$r34 = $$t33();
+		const $$n35 = $$r34.firstChild;
+		$.text($$n35, () => err.v.message);
+		return $$r34;
+	});
+	$.each($$n14, () => tags.v, null, (tag, i) => {
+		const $$r37 = $$t36();
+		const $$n38 = $$r37.firstChild;
+		$.text($$n38, () => `${$.s(i.v)}: ${$.s(format(tag.v))}`);
+		return $$r37;
+	});
+	el.v = $$r2;
+	$.bind($$n6, () => choice.v, ($$v) => choice.v = $$v);
+	$.bind_prop($$n7, "open", () => open.v, ($$v) => open.v = $$v);
+	return $$r2;
+}
+$.delegate(["click", "keydown"]);
+/* css */
+
+  section.w-1x6nvhh { padding: 1rem }
+  .open.w-1x6nvhh h2.w-1x6nvhh::before { content: '>' }
+  body { margin: 0 }

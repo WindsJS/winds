@@ -1,0 +1,10 @@
+state count = 0
+derived double = count * 2
+
+effect {
+  const id = setInterval(() => count++, 1000)
+  return () => clearInterval(id)
+}
+
+<button onclick={count++}>Clicked {count} {count === 1 ? 'time' : 'times'}</button>
+<p>Double: {double}, untracked: {untrack(() => count)}</p>

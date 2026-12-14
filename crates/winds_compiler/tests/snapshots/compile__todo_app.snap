@@ -1,0 +1,60 @@
+---
+source: crates/winds_compiler/tests/compile.rs
+expression: snap
+---
+import TodoItem from "/src/components/TodoItem.winds";
+import * as $ from "windsjs/internal";
+const $$t1 = $.template("<h1 class=\"w-16uthxu\"> </h1><form class=\"w-16uthxu\"><input placeholder=\"What next?\" class=\"w-16uthxu\"><button class=\"w-16uthxu\">Add</button></form><!>");
+const $$t9 = $.template("<p class=\"muted w-16uthxu\">Nothing yet</p>", 1);
+export default function todo_app($$props) {
+	// src/components/TodoApp.winds
+	let title = $.prop($$props, "title", "Todos");
+	let onsave = $.prop($$props, "onsave");
+	let todos = $.state([]);
+	let text = $.state("");
+	let left = $.derived(() => todos.v.filter((t) => !t.done).length);
+	function add() {
+		todos.v.push({
+			id: crypto.randomUUID(),
+			text: text.v,
+			done: false
+		});
+		text.v = "";
+	}
+	;
+	$.user_effect(() => {
+		localStorage.todos = JSON.stringify(todos.v);
+	});
+	;
+	const $$r2 = $$t1();
+	const $$n3 = $$r2.firstChild;
+	const $$n4 = $$n3.firstChild;
+	const $$n5 = $$n3.nextSibling;
+	const $$n6 = $$n5.firstChild;
+	const $$n7 = $$n6.nextSibling;
+	const $$n8 = $$n5.nextSibling;
+	$.text($$n4, () => `${$.s(title.v)} (${$.s(left.v)})`);
+	$.on($$n5, "submit", (event) => {
+		event.preventDefault();
+		add?.(event);
+	});
+	$.attr($$n7, "disabled", () => !text.v);
+	$.each($$n8, () => todos.v, (todo) => todo.id, (todo) => {
+		return TodoItem({
+			get todo() {
+				return todo.v;
+			},
+			ondone: (event) => {
+				onsave.v?.(todo.v);
+			}
+		});
+	}, () => {
+		const $$r10 = $$t9();
+		return $$r10;
+	});
+	$.bind($$n6, () => text.v, ($$v) => text.v = $$v);
+	return $$r2;
+}
+/* css */
+
+  .muted.w-16uthxu { opacity: .6 }

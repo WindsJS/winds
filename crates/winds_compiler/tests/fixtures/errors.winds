@@ -1,0 +1,10 @@
+derived total
+state { a } = { a: 1 }
+derived d = 1
+
+function f() {
+  d = 2
+}
+
+<Missing />
+<p onclick.bogus={f}>x</p>

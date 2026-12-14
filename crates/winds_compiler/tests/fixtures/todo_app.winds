@@ -1,0 +1,31 @@
+// src/components/TodoApp.winds
+import type { Todo } from '~/lib/types'
+
+prop title = 'Todos'
+prop onsave?: (t: Todo) => void
+state todos: Todo[] = []
+state text = ''
+derived left = todos.filter(t => !t.done).length
+
+function add() {
+  todos.push({ id: crypto.randomUUID(), text, done: false })
+  text = ''
+}
+
+effect { localStorage.todos = JSON.stringify(todos) }
+
+<h1>{title} ({left})</h1>
+<form onsubmit.prevent={add}>
+  <input bind={text} placeholder="What next?" />
+  <button disabled={!text}>Add</button>
+</form>
+
+@for (todo of todos; key todo.id) {
+  <TodoItem {todo} ondone={onsave?.(todo)} />
+} @empty {
+  <p class="muted">Nothing yet</p>
+}
+
+<style>
+  .muted { opacity: .6 }
+</style>

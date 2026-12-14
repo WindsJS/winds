@@ -1,0 +1,48 @@
+import { format } from '~/lib/format'
+
+prop user: { name: string; avatar?: string }
+prop onclose?: () => void
+prop ...rest
+state open = false
+state tags: string[] = []
+state choice = 'a'
+state el: HTMLElement | undefined
+derived title = `Hi ${user.name}`
+
+function toggle() {
+  open = !open
+}
+
+<window onkeydown.esc={open = false} />
+<section class={{ open }} style={{ color: open ? 'red' : 'blue' }} {...rest} ref={el}>
+  <h2 title="Greeting &amp; more">{title}</h2>
+  <button onclick={toggle} onmouseenter.once={() => console.log('hi')}>Toggle</button>
+  <input bind={choice} onkeydown.enter.prevent={toggle()} />
+  <dialog bind:open={open}>Hello <b>{user.name}</b>!</dialog>
+  <Card title="Tags" count={tags.length} {open} onclose={onclose?.()}>
+    @snippet footer(n: number) { <small>{n} tags</small> }
+    <p>Body</p>
+  </Card>
+  <slot>Fallback</slot>
+  @switch (choice) {
+    @case ('a') { <p>A</p> }
+    @case ('b', 'c') { <p>B or C</p> }
+    @default { <p>Other</p> }
+  }
+  @await (fetch('/api').then(r => r.json())) {
+    <p>Loading…</p>
+  } @then (data) {
+    <pre>{JSON.stringify(data)}</pre>
+  } @catch (err) {
+    <p>{err.message}</p>
+  }
+  @for (tag of tags; index i) {
+    <span>{i}: {format(tag)}</span>
+  }
+</section>
+
+<style>
+  section { padding: 1rem }
+  .open h2::before { content: '>' }
+  :global(body) { margin: 0 }
+</style>

@@ -1,0 +1,9 @@
+---
+source: crates/winds_compiler/tests/compile.rs
+expression: snap
+---
+W0311 Unknown event modifier `.bogus` `onclick.bogus={f}`
+W0302 `derived total` needs a value `total`
+W0305 Reactive declarations need a plain name `{ a }`
+W0304 `d` is derived and cannot be assigned `d`
+W0316 Unknown component `Missing` `Missing`

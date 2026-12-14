@@ -1,0 +1,28 @@
+---
+source: crates/winds_compiler/tests/compile.rs
+expression: snap
+---
+import { untrack } from "windsjs";
+import * as $ from "windsjs/internal";
+const $$t1 = $.template("<button> </button><p> </p>");
+export default function counter($$props) {
+	let count = $.state(0);
+	let double = $.derived(() => count.v * 2);
+	$.user_effect(() => {
+		const id = setInterval(() => count.v++, 1e3);
+		return () => clearInterval(id);
+	});
+	;
+	const $$r2 = $$t1();
+	const $$n3 = $$r2.firstChild;
+	const $$n4 = $$n3.firstChild;
+	const $$n5 = $$n3.nextSibling;
+	const $$n6 = $$n5.firstChild;
+	$$n3.$$click = (event) => {
+		count.v++;
+	};
+	$.text($$n4, () => `Clicked ${$.s(count.v)} ${$.s(count.v === 1 ? "time" : "times")}`);
+	$.text($$n6, () => `Double: ${$.s(double.v)}, untracked: ${$.s(untrack(() => count.v))}`);
+	return $$r2;
+}
+$.delegate(["click"]);
