@@ -1,1 +1,57 @@
+//! Node-API bindings used by the Vite plugin and the CLI.
+use std::collections::HashMap;
 
+use napi_derive::napi;
+
+#[napi(object)]
+pub struct Diagnostic {
+    /// Stable code, e.g. `W0304`.
+    pub code: String,
+    pub message: String,
+    pub help: Option<String>,
+    /// 1-based line of the start.
+    pub line: u32,
+    /// 0-based column of the start, in UTF-16 units like JS strings and LSP.
+    pub column: u32,
+    /// Byte offsets into the source.
+    pub start: u32,
+    pub end: u32,
+}
+
+#[napi(object)]
+pub struct Output {
+    pub js: String,
+    pub css: Option<String>,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// Compiles one `.winds` file. `filename` should be root-relative with `/` so CSS hashes are stable.
+/// `autoImports` maps component names to import paths.
+#[napi(catch_unwind)]
+pub fn compile(source: String, filename: String, auto_imports: Option<HashMap<String, String>>) -> Output {
+    let auto_imports = auto_imports.unwrap_or_default();
+    let opts = winds_compiler::Options { filename: &filename, auto_imports: &auto_imports };
+    let out = winds_compiler::compile(&source, &opts);
+    let diagnostics = out
+        .diagnostics
+        .into_iter()
+        .map(|d| {
+            let mut at = (d.span.start as usize).min(source.len());
+            while !source.is_char_boundary(at) {
+                at -= 1;
+            }
+            let before = &source[..at];
+            let line_start = before.rfind('\n').map_or(0, |i| i + 1);
+            Diagnostic {
+                code: d.code.to_string(),
+                message: d.message,
+                help: d.help,
+                line: before.matches('\n').count() as u32 + 1,
+                column: before[line_start..].encode_utf16().count() as u32,
+                start: d.span.start,
+                end: d.span.end,
+            }
+        })
+        .collect();
+    Output { js: out.js, css: out.css, diagnostics }
+}
