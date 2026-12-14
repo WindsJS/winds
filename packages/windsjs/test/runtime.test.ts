@@ -1,0 +1,190 @@
+import './dom.ts'
+import { beforeEach, expect, test } from 'bun:test'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { compile } from '../src/native.js'
+import { mount } from '../src/runtime/index.ts'
+import { state } from '../src/runtime/internal.ts'
+
+let run = 0
+let target: HTMLElement
+
+/** Compiles components (name → source; the first is returned) and imports them like the Vite plugin would. */
+async function load(files: Record<string, string>): Promise<(props: any) => Node> {
+  const dir = new URL(`./.out/${++run}/`, import.meta.url)
+  mkdirSync(dir, { recursive: true })
+  const auto = Object.fromEntries(Object.keys(files).map((name) => [name, `./${name}.js`]))
+  for (const [name, src] of Object.entries(files)) {
+    const out = compile(src, `src/components/${name}.winds`, auto)
+    if (out.diagnostics.length) throw new Error(`${name}: ${JSON.stringify(out.diagnostics)}`)
+    writeFileSync(new URL(`${name}.js`, dir), out.js)
+  }
+  return (await import(new URL(`${Object.keys(files)[0]}.js`, dir).href)).default
+}
+
+const $ = (sel: string) => target.querySelector(sel) as HTMLElement
+const $$ = (sel: string) => [...target.querySelectorAll(sel)] as HTMLElement[]
+const input = (el: HTMLElement, type: string) => el.dispatchEvent(new Event(type, { bubbles: true }))
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+  target = document.createElement('div')
+  document.body.append(target)
+})
+
+test('state, derived, delegated click, effect after mount and cleanup on dispose', async () => {
+  const Counter = await load({
+    Counter: `
+prop log: string[]
+state count = 0
+derived double = count * 2
+state btn: HTMLElement | undefined
+effect {
+  log.push(\`run \${count} \${btn?.isConnected}\`)
+  return () => log.push('cleanup')
+}
+<button ref={btn} onclick={count++}>{count} / {double}</button>`,
+  })
+  const log: string[] = []
+  const dispose = mount(Counter, target, { log })
+  expect($('button').textContent).toBe('0 / 0')
+  expect(log).toEqual(['run 0 true'])
+  $('button').click()
+  expect($('button').textContent).toBe('1 / 2')
+  expect(log).toEqual(['run 0 true', 'cleanup', 'run 1 true'])
+  dispose()
+  expect(target.innerHTML).toBe('')
+  expect(log.at(-1)).toBe('cleanup')
+})
+
+test('keyed @for moves nodes instead of recreating them, deep updates, @empty', async () => {
+  const List = await load({
+    List: `
+prop items: { id: number; name: string }[]
+<ul>
+  @for (item of items; key item.id; index i) { <li>{i}:{item.name}</li> } @empty { <li>none</li> }
+</ul>`,
+  })
+  const items = state([
+    { id: 1, name: 'a' },
+    { id: 2, name: 'b' },
+    { id: 3, name: 'c' },
+  ])
+  mount(List, target, {
+    get items() {
+      return items.v
+    },
+  })
+  const texts = () => $$('li').map((li) => li.textContent)
+  expect(texts()).toEqual(['0:a', '1:b', '2:c'])
+  const [a, b, c] = $$('li')
+  const [x, y, z] = items.v
+  items.v = [z, x, y]
+  expect(texts()).toEqual(['0:c', '1:a', '2:b'])
+  for (const [i, li] of [c, a, b].entries()) expect($$('li')[i]).toBe(li)
+  items.v.push({ id: 4, name: 'd' })
+  items.v[0].name = 'C'
+  expect(texts()).toEqual(['0:C', '1:a', '2:b', '3:d'])
+  expect($$('li')[0]).toBe(c)
+  items.v.splice(1, 2)
+  expect(texts()).toEqual(['0:C', '1:d'])
+  items.v = []
+  expect(texts()).toEqual(['none'])
+})
+
+test('bind on text, checkbox and number inputs, @if/@else', async () => {
+  const Form = await load({
+    Form: `
+state text = ''
+state agree = false
+state n = 1
+<input class="t" bind={text} />
+<input type="checkbox" bind={agree} />
+<input type="number" bind={n} />
+@if (agree) { <p>yes {text} {n + 1}</p> } @else { <p>no</p> }`,
+  })
+  mount(Form, target)
+  expect($('p').textContent).toBe('no')
+  const check = $('[type=checkbox]') as HTMLInputElement
+  check.checked = true
+  input(check, 'change')
+  expect($('p').textContent).toBe('yes  2')
+  const text = $('.t') as HTMLInputElement
+  text.value = 'hi'
+  input(text, 'input')
+  const num = $('[type=number]') as HTMLInputElement
+  num.value = '41'
+  input(num, 'input')
+  expect($('p').textContent).toBe('yes hi 42')
+  check.checked = false
+  input(check, 'change')
+  expect($$('p').map((p) => p.textContent)).toEqual(['no'])
+})
+
+test('component props, two-way bind:prop, callback prop and slot', async () => {
+  const Parent = await load({
+    Parent: `
+state v = 5
+state picked = -1
+<Child label="L" bind:value={v} onpick={(x) => picked = x}>kids {v}</Child>
+<p>{v} {picked}</p>`,
+    Child: `
+prop label: string
+prop value = 0
+prop onpick?: (v: number) => void
+<button onclick={value++}>{label}: {value}</button>
+<span onclick={onpick?.(value)}><slot>empty</slot></span>`,
+  })
+  mount(Parent, target)
+  expect($('button').textContent).toBe('L: 5')
+  expect($('span').textContent).toBe('kids 5')
+  $('button').click()
+  expect($('button').textContent).toBe('L: 6')
+  expect($('p').textContent).toBe('6 -1')
+  expect($('span').textContent).toBe('kids 6')
+  $('span').click()
+  expect($('p').textContent).toBe('6 6')
+})
+
+test('@await shows pending, then the value or the error', async () => {
+  const Wait = await load({
+    Wait: `
+prop p: Promise<string>
+@await (p) { <i>wait</i> } @then (v) { <b>{v}</b> } @catch (e) { <u>{e.message}</u> }`,
+  })
+  const ok = Promise.resolve('done')
+  mount(Wait, target, { p: ok })
+  expect(target.textContent).toBe('wait')
+  await ok
+  expect($('b').textContent).toBe('done')
+  const bad = Promise.reject(new Error('boom'))
+  mount(Wait, target, { p: bad })
+  await bad.catch(() => {})
+  expect($('u').textContent).toBe('boom')
+})
+
+test('class, style and interpolated attributes; window listener removed on dispose', async () => {
+  const Box = await load({
+    Box: `
+prop hit: () => void
+state on = false
+state n = 1
+<window onkeydown={hit()} />
+<p class={{ on }} style={{ color: on ? 'red' : 'blue' }} title="t-{n}" onclick={on = !on, n++}>x</p>
+<style>p { margin: 0 }</style>`,
+  })
+  let hits = 0
+  const dispose = mount(Box, target, { hit: () => hits++ })
+  const p = $('p')
+  expect(p.className).toMatch(/^w-\w+$/)
+  expect(p.style.color).toBe('blue')
+  expect(p.title).toBe('t-1')
+  p.click()
+  expect(p.className).toMatch(/^on w-\w+$/)
+  expect(p.style.color).toBe('red')
+  expect(p.title).toBe('t-2')
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
+  expect(hits).toBe(1)
+  dispose()
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
+  expect(hits).toBe(1)
+})

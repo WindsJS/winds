@@ -1,0 +1,657 @@
+// Runtime for compiled Winds components. Not a public API: the compiler emits these calls.
+import { computed, effect, endBatch, setActiveSub, signal, startBatch } from 'alien-signals'
+
+type Fn = () => void
+type Render = (() => Node | null) | null | undefined
+type Owner = Fn[] & { dead?: boolean }
+type Range = { first: Node | null; last: Node | null; dispose: Fn } | null
+type Sig<T> = { (): T; (v: T): void }
+
+/** Disposers of the scope being rendered. */
+let owner: Owner | null = null
+/** User effects waiting for their nodes to be in the document. */
+let pending: Fn[] | null = null
+
+const own = (f: Fn) => {
+  owner?.push(f)
+}
+
+export function untrack<T>(fn: () => T): T {
+  const prev = setActiveSub(undefined)
+  try {
+    return fn()
+  } finally {
+    setActiveSub(prev)
+  }
+}
+
+/** Runs `fn` untracked and returns its result with a disposer for everything it created. */
+export function scope<T>(fn: () => T): [T, Fn] {
+  const prev = owner
+  const list: Owner = (owner = [])
+  try {
+    return [
+      untrack(fn),
+      () => {
+        list.dead = true
+        while (list.length) list.pop()!()
+      },
+    ]
+  } finally {
+    owner = prev
+  }
+}
+
+/** Runs `fn`, then the user effects it queued (the outermost call flushes). */
+function settle<T>(fn: () => T): T {
+  if (pending) return fn()
+  const queue: Fn[] = (pending = [])
+  try {
+    return fn()
+  } finally {
+    pending = null
+    untrack(() => {
+      for (const run of queue) run()
+    })
+  }
+}
+
+function batched<E>(h: (this: unknown, e: E) => void) {
+  return function (this: unknown, e: E) {
+    startBatch()
+    try {
+      h.call(this, e)
+    } finally {
+      endBatch()
+    }
+  }
+}
+
+// ── Reactivity ──────────────────────────────────────────────────────────────
+
+const RAW = Symbol('raw')
+const ITER = Symbol('iter')
+const proxies = new WeakMap<object, object>()
+const deps = new WeakMap<object, Map<PropertyKey, Sig<number>>>()
+
+function track(t: object, k: PropertyKey) {
+  let m = deps.get(t)
+  if (!m) deps.set(t, (m = new Map()))
+  let s = m.get(k)
+  if (!s) m.set(k, (s = signal(0) as Sig<number>))
+  s()
+}
+
+function notify(t: object, k: PropertyKey) {
+  const s = deps.get(t)?.get(k)
+  if (s) s(untrack(s) + 1)
+}
+
+const raw = (v: any) => (v !== null && typeof v === 'object' && v[RAW]) || v
+
+// Array mutators read and write many keys: run them untracked, as one update.
+const mutators: Record<string, Function> = {}
+for (const m of ['push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copyWithin']) {
+  mutators[m] = function (this: unknown[], ...args: unknown[]) {
+    startBatch()
+    try {
+      return untrack(() => (Array.prototype as any)[m].apply(this, args))
+    } finally {
+      endBatch()
+    }
+  }
+}
+
+const handler: ProxyHandler<any> = {
+  get(t, k, r) {
+    if (k === RAW) return t
+    if (Array.isArray(t) && typeof k === 'string' && k in mutators) return mutators[k]
+    const v = Reflect.get(t, k, r)
+    if (typeof k === 'symbol') return v
+    track(t, k)
+    return proxy(v)
+  },
+  set(t, k, v) {
+    v = raw(v)
+    const had = Object.prototype.hasOwnProperty.call(t, k)
+    const old = t[k]
+    const len = t.length
+    const ok = Reflect.set(t, k, v)
+    if (!had || !Object.is(old, v)) {
+      startBatch()
+      notify(t, k)
+      if (!had) notify(t, ITER)
+      if (Array.isArray(t) && t.length !== len) {
+        notify(t, 'length')
+        notify(t, ITER)
+      }
+      endBatch()
+    }
+    return ok
+  },
+  deleteProperty(t, k) {
+    const had = Object.prototype.hasOwnProperty.call(t, k)
+    const ok = Reflect.deleteProperty(t, k)
+    if (had) {
+      startBatch()
+      notify(t, k)
+      notify(t, ITER)
+      endBatch()
+    }
+    return ok
+  },
+  has(t, k) {
+    track(t, k)
+    return Reflect.has(t, k)
+  },
+  ownKeys(t) {
+    track(t, ITER)
+    return Reflect.ownKeys(t)
+  },
+}
+
+/** Deep-reactive view of plain objects and arrays; other values are returned as they are. */
+export function proxy<T>(v: T): T {
+  if (v === null || typeof v !== 'object' || (v as any)[RAW]) return v
+  const proto = Object.getPrototypeOf(v)
+  if (proto !== Object.prototype && proto !== Array.prototype && proto !== null) return v
+  let p = proxies.get(v)
+  if (!p) proxies.set(v, (p = new Proxy(v, handler)))
+  return p as T
+}
+
+export class State<T> {
+  #s: Sig<T>
+  constructor(v: T) {
+    this.#s = signal(proxy(v)) as Sig<T>
+  }
+  get v(): T {
+    return this.#s()
+  }
+  set v(x: T) {
+    this.#s(proxy(x))
+  }
+}
+
+export class Derived<T> {
+  #c: () => T
+  constructor(fn: () => T) {
+    this.#c = computed(fn)
+  }
+  get v(): T {
+    return this.#c()
+  }
+}
+
+export const state = <T>(v?: T) => new State(v as T)
+export const derived = <T>(fn: () => T) => new Derived(fn)
+
+export function render_effect(fn: () => void | Fn) {
+  own(effect(fn))
+}
+
+/** `effect { … }`: runs once the component is in the document, then on every change. */
+export function user_effect(fn: () => void | Fn) {
+  const o = owner
+  const run = () => {
+    if (o?.dead) return
+    const stop = untrack(() => effect(fn))
+    o?.push(stop)
+  }
+  if (pending) pending.push(run)
+  else run()
+}
+
+// ── Props ───────────────────────────────────────────────────────────────────
+
+/** A prop: the parent's value, which the child may override until the parent changes it. */
+export function prop<T>(p: any, k: string, d?: T) {
+  const local = signal(undefined) as Sig<[unknown, T] | undefined>
+  const parent = (): T => {
+    const v = p[k]
+    return v === undefined ? (d as T) : v
+  }
+  return {
+    get v(): T {
+      const pv = parent()
+      const o = local()
+      return o && Object.is(o[0], pv) ? o[1] : pv
+    },
+    set v(x: T) {
+      if (Object.getOwnPropertyDescriptor(p, k)?.set) p[k] = x
+      else local([untrack(parent), x])
+    },
+  }
+}
+
+/** `prop ...rest`: every prop not declared by name. */
+export function rest(p: any, exclude: string[]) {
+  const hidden = (k: PropertyKey) => typeof k === 'string' && exclude.includes(k)
+  return new Proxy(p, {
+    get: (t, k) => (hidden(k) ? undefined : t[k]),
+    has: (t, k) => !hidden(k) && k in t,
+    ownKeys: (t) => Reflect.ownKeys(t).filter((k) => !hidden(k)),
+    getOwnPropertyDescriptor: (t, k) => (hidden(k) ? undefined : Reflect.getOwnPropertyDescriptor(t, k)),
+  })
+}
+
+/** Props with spreads: later sources win. A function source is a spread, read on access. */
+export function merge(...sources: any[]) {
+  const get = (s: any) => (typeof s === 'function' ? s() : s) ?? {}
+  const find = (k: PropertyKey) => {
+    for (let i = sources.length - 1; i >= 0; i--) {
+      const s = get(sources[i])
+      if (k in s) return s
+    }
+  }
+  return new Proxy(
+    {},
+    {
+      get: (_, k) => find(k)?.[k],
+      set: (_, k, v) => {
+        const s = find(k)
+        if (s) s[k] = v
+        return true
+      },
+      has: (_, k) => find(k) !== undefined,
+      ownKeys: () => [...new Set(sources.flatMap((s) => Reflect.ownKeys(get(s))))],
+      getOwnPropertyDescriptor: (_, k) => {
+        const s = find(k)
+        if (!s) return undefined
+        const d = Reflect.getOwnPropertyDescriptor(s, k) ?? { value: s[k], writable: true }
+        return { ...d, enumerable: true, configurable: true }
+      },
+    },
+  )
+}
+
+// ── DOM ─────────────────────────────────────────────────────────────────────
+
+/** Flags: 1 = one root element, 2 = SVG content. */
+export function template(html: string, flags = 0): () => Node {
+  let root: Node | undefined
+  return () => {
+    if (!root) {
+      const t = document.createElement('template')
+      t.innerHTML = flags & 2 ? `<svg>${html}</svg>` : html
+      root = flags & 2 ? t.content.firstChild! : t.content
+    }
+    if (flags & 1) return root.firstChild!.cloneNode(true)
+    if (flags & 2) {
+      const f = document.createDocumentFragment()
+      for (let n = root.firstChild; n; n = n.nextSibling) f.appendChild(n.cloneNode(true))
+      return f
+    }
+    return root.cloneNode(true)
+  }
+}
+
+export const s = (v: unknown) => (v == null ? '' : v)
+
+export function text(node: Text, fn: () => unknown) {
+  render_effect(() => {
+    const v = fn()
+    node.nodeValue = v == null ? '' : String(v)
+  })
+}
+
+const PROPS = new Set(['value', 'checked', 'selected', 'indeterminate', 'muted', 'innerHTML', 'textContent', 'innerText'])
+
+function set_attr(el: any, name: string, v: unknown) {
+  if (PROPS.has(name)) {
+    if (name === 'value') {
+      el.__value = v
+      el.value = v == null ? '' : v
+    } else el[name] = v
+  } else if (v == null || v === false) el.removeAttribute(name)
+  else el.setAttribute(name, v === true ? '' : String(v))
+}
+
+export function attr(el: Element, name: string, fn: () => unknown) {
+  render_effect(() => set_attr(el, name, fn()))
+}
+
+function class_str(v: unknown): string {
+  if (!v) return ''
+  if (typeof v === 'string') return v
+  if (Array.isArray(v)) return v.map(class_str).filter(Boolean).join(' ')
+  if (typeof v === 'object') return Object.keys(v).filter((k) => (v as any)[k]).join(' ')
+  return String(v)
+}
+
+function set_class(el: Element, v: unknown, hash?: string) {
+  const c = class_str(v)
+  el.setAttribute('class', hash ? (c ? `${c} ${hash}` : hash) : c)
+}
+
+/** `class={…}`: a string, an array, or an object of `name: condition`. */
+export function cls(el: Element, fn: () => unknown, hash?: string) {
+  render_effect(() => set_class(el, fn(), hash))
+}
+
+const kebab = (k: string) => (k.startsWith('--') ? k : k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()))
+
+function set_style(el: HTMLElement, v: unknown) {
+  if (v && typeof v === 'object') {
+    el.style.cssText = Object.entries(v)
+      .filter(([, x]) => x != null && x !== false)
+      .map(([k, x]) => `${kebab(k)}:${x}`)
+      .join(';')
+  } else if (v == null || v === false) el.removeAttribute('style')
+  else el.setAttribute('style', String(v))
+}
+
+/** `style={…}`: a string or an object (camelCase keys allowed). */
+export function style(el: HTMLElement, fn: () => unknown) {
+  render_effect(() => set_style(el, fn()))
+}
+
+/** `{...props}` on an element. */
+export function spread(el: Element, fn: () => Record<string, unknown>, hash?: string) {
+  let prev: Record<string, unknown> = {}
+  const apply = (k: string, v: unknown) => {
+    if (k === 'children') return
+    if (k === 'class') set_class(el, v, hash)
+    else if (k === 'style') set_style(el as HTMLElement, v)
+    else if (/^on[a-z]/i.test(k)) (el as any)[k.toLowerCase()] = typeof v === 'function' ? batched(v as Fn) : null
+    else set_attr(el, k, v)
+  }
+  render_effect(() => {
+    const next = { ...fn() }
+    for (const k in prev) if (!(k in next)) apply(k, undefined)
+    for (const k in next) apply(k, next[k])
+    prev = next
+  })
+}
+
+export function on(el: EventTarget, type: string, h: (e: Event) => void, opts?: AddEventListenerOptions) {
+  el.addEventListener(type, batched(h), opts)
+}
+
+/** A listener on `window` or `document`, removed with the component. */
+export function listen(target: EventTarget, type: string, h: (e: Event) => void) {
+  const f = batched(h)
+  target.addEventListener(type, f)
+  own(() => target.removeEventListener(type, f))
+}
+
+/** One document listener per event type; it calls `node.$$type` from the target up. */
+export function delegate(events: string[]) {
+  if (typeof document === 'undefined') return
+  // Kept on the document so that two copies of the runtime on one page do not both run a handler.
+  const done: Set<string> = ((document as any).$$delegated ??= new Set())
+  for (const type of events) {
+    if (done.has(type)) continue
+    done.add(type)
+    document.addEventListener(type, dispatch)
+  }
+}
+
+function dispatch(e: Event) {
+  const key = '$$' + e.type
+  let node = e.target as any
+  Object.defineProperty(e, 'currentTarget', { configurable: true, get: () => node })
+  startBatch()
+  try {
+    while (node && !e.cancelBubble) {
+      node[key]?.call(node, e)
+      node = node.parentNode
+    }
+  } finally {
+    endBatch()
+    delete (e as any).currentTarget
+  }
+}
+
+// ── Bindings ────────────────────────────────────────────────────────────────
+
+const val = (o: any) => ('__value' in o ? o.__value : o.value)
+
+/** `bind={x}`: picks value, checked, group, number or select from the element. */
+export function bind(el: any, get: () => any, set: (v: any) => void) {
+  const type = el.type
+  if (el.tagName === 'SELECT') {
+    render_effect(() => {
+      const v = get()
+      for (const o of el.options) o.selected = el.multiple ? Array.isArray(v) && v.includes(val(o)) : Object.is(val(o), v)
+    })
+    el.addEventListener('change', () => {
+      set(el.multiple ? [...el.selectedOptions].map(val) : el.selectedOptions[0] && val(el.selectedOptions[0]))
+    })
+  } else if (type === 'checkbox') {
+    render_effect(() => {
+      const v = get()
+      el.checked = Array.isArray(v) ? v.includes(val(el)) : !!v
+    })
+    el.addEventListener('change', () => {
+      const v = untrack(get)
+      if (!Array.isArray(v)) set(el.checked)
+      else set(el.checked ? [...v, val(el)] : v.filter((x) => !Object.is(x, val(el))))
+    })
+  } else if (type === 'radio') {
+    render_effect(() => {
+      el.checked = Object.is(get(), val(el))
+    })
+    el.addEventListener('change', () => el.checked && set(val(el)))
+  } else if (type === 'file') {
+    el.addEventListener('change', () => set(el.files))
+  } else {
+    const num = type === 'number' || type === 'range'
+    const read = () => (num ? (el.value === '' ? null : +el.value) : el.value)
+    render_effect(() => {
+      const v = get()
+      // Leave the input alone while it already means `v` (keeps "1." while typing).
+      if (num ? !Object.is(read(), v ?? null) : el.value !== (v ?? '')) el.value = v ?? ''
+    })
+    el.addEventListener('input', () => set(read()))
+  }
+}
+
+/** `bind:open={x}` and other element properties. */
+export function bind_prop(el: any, name: string, get: () => unknown, set: (v: unknown) => void) {
+  render_effect(() => {
+    const v = get()
+    if (el[name] !== v) el[name] = v
+  })
+  for (const type of ['input', 'change', 'toggle', 'close']) el.addEventListener(type, () => set(el[name]))
+}
+
+// ── Blocks ──────────────────────────────────────────────────────────────────
+
+function insert(parent: Node, before: Node | null, render: Render): Range {
+  if (!render) return null
+  const [node, dispose] = scope(render)
+  let first: Node | null = null
+  let last: Node | null = null
+  if (node) {
+    const frag = node.nodeType === 11
+    first = frag ? node.firstChild : node
+    last = frag ? node.lastChild : node
+    parent.insertBefore(node, before)
+  }
+  return { first, last, dispose }
+}
+
+function remove(r: Range) {
+  if (!r) return
+  r.dispose()
+  let n = r.first
+  while (n) {
+    const next: Node | null = n === r.last ? null : n.nextSibling
+    ;(n as ChildNode).remove()
+    n = next
+  }
+}
+
+function move(r: Range, before: Node) {
+  let n = r?.first ?? null
+  while (n) {
+    const next: Node | null = n === r!.last ? null : n.nextSibling
+    before.parentNode!.insertBefore(n, before)
+    n = next
+  }
+}
+
+/** Shows what `get` returns before `anchor`, replacing it whenever that changes. */
+function swap(anchor: Node, get: () => Render) {
+  let cur: Range = null
+  render_effect(() => {
+    const r = get()
+    untrack(() =>
+      settle(() => {
+        remove(cur)
+        cur = insert(anchor.parentNode!, anchor, r)
+      }),
+    )
+  })
+  own(() => cur?.dispose())
+}
+
+/** `@if` and `@switch`: `index` picks the branch, -1 for none. */
+export function if_block(anchor: Node, index: () => number, branches: Render[]) {
+  const i = computed(index)
+  swap(anchor, () => branches[i()])
+}
+
+/** `@render snippet(args)`: arguments are passed as getters. */
+export function render(anchor: Node, callee: () => any, args: Array<() => unknown>) {
+  swap(anchor, () => {
+    const f = callee()
+    return f && (() => f(...args))
+  })
+}
+
+/** `<Comp />` where `Comp` is reactive. */
+export function component(anchor: Node, get: () => any, props: unknown) {
+  swap(anchor, () => {
+    const C = get()
+    return C && (() => C(props))
+  })
+}
+
+/** `<slot />`: the parent's children, or the fallback. */
+export function slot(anchor: Node, children: Render, fallback?: Render) {
+  const f = children ?? fallback
+  const node = f && f()
+  if (node) anchor.parentNode!.insertBefore(node, anchor)
+}
+
+export function await_block(anchor: Node, promise: () => unknown, pending: Render, then: any, fail: any) {
+  let cur: Range = null
+  let token = 0
+  const show = (r: Render) =>
+    untrack(() =>
+      settle(() => {
+        remove(cur)
+        cur = insert(anchor.parentNode!, anchor, r)
+      }),
+    )
+  render_effect(() => {
+    const p: any = promise()
+    const t = ++token
+    if (p && typeof p.then === 'function') {
+      show(pending)
+      p.then(
+        (v: unknown) => t === token && show(then && (() => then(new State(v)))),
+        (e: unknown) => t === token && show(fail && (() => fail(new State(e)))),
+      )
+    } else show(then && (() => then(new State(p))))
+  })
+  own(() => {
+    token++
+    cur?.dispose()
+  })
+}
+
+type Item = { k: unknown; item: State<unknown>; index: State<number>; r: Range; o: number }
+
+/** Indices (into `a`) of a longest increasing run of `a`, ignoring negative entries. */
+function lis(a: number[]): Set<number> {
+  const prev = a.slice()
+  const tails: number[] = []
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] < 0) continue
+    let lo = 0
+    let hi = tails.length
+    while (lo < hi) {
+      const m = (lo + hi) >> 1
+      if (a[tails[m]] < a[i]) lo = m + 1
+      else hi = m
+    }
+    if (lo > 0) prev[i] = tails[lo - 1]
+    tails[lo] = i
+  }
+  const out = new Set<number>()
+  for (let n = tails.length, i = tails[n - 1]; n-- > 0; i = prev[i]) out.add(i)
+  return out
+}
+
+/** `@for`: keyed list. Without a key the item itself is the key. */
+export function each(
+  anchor: Node,
+  list: () => unknown,
+  key: ((item: any, index: number) => unknown) | null,
+  render: ((item: State<any>, index: State<number>) => Node | null) | null,
+  empty?: Render,
+) {
+  let items: Item[] = []
+  let fallback: Range = null
+  render_effect(() => {
+    const value = list()
+    const arr: unknown[] = value == null ? [] : Array.from(value as ArrayLike<unknown>)
+    const keys = key ? arr.map(key) : arr
+    untrack(() =>
+      settle(() => {
+        startBatch()
+        try {
+          items = reconcile(anchor, items, arr, keys, render)
+        } finally {
+          endBatch()
+        }
+        if (arr.length) {
+          remove(fallback)
+          fallback = null
+        } else if (!fallback) fallback = insert(anchor.parentNode!, anchor, empty)
+      }),
+    )
+  })
+  own(() => {
+    for (const it of items) it.r?.dispose()
+    fallback?.dispose()
+  })
+}
+
+function reconcile(anchor: Node, old: Item[], arr: unknown[], keys: unknown[], render: any): Item[] {
+  const pool = new Map<unknown, Item[]>()
+  old.forEach((it, i) => {
+    it.o = i
+    const q = pool.get(it.k)
+    if (q) q.push(it)
+    else pool.set(it.k, [it])
+  })
+  const next = arr.map((x, i): Item => {
+    const it = pool.get(keys[i])?.shift()
+    if (!it) return { k: keys[i], item: new State(x), index: new State(i), r: null, o: -1 }
+    it.item.v = x
+    it.index.v = i
+    return it
+  })
+  for (const q of pool.values()) for (const it of q) remove(it.r)
+  const keep = lis(next.map((it) => it.o))
+  let before: Node = anchor
+  for (let i = next.length - 1; i >= 0; i--) {
+    const it = next[i]
+    if (it.o < 0) it.r = render && insert(anchor.parentNode!, before, () => render(it.item, it.index))
+    else if (!keep.has(i)) move(it.r, before)
+    if (it.r?.first) before = it.r.first
+  }
+  return next
+}
+
+// ── Mount ───────────────────────────────────────────────────────────────────
+
+/** Renders `Comp` at the end of `target`. Returns a function that removes it. */
+export function mount(Comp: (props: any) => Node, target: Node, props: Record<string, unknown> = {}): Fn {
+  const r = settle(() => insert(target, null, () => Comp(props)))
+  return () => remove(r)
+}
