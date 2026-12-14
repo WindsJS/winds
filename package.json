@@ -5,6 +5,7 @@
   "workspaces": ["packages/*", "examples/*"],
   "scripts": {
     "build:native": "node scripts/build-native.js",
-    "test": "cargo test --workspace && bun test"
+    "test": "cargo test --workspace && bun run build:native && bun test",
+    "verify": "cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && bun run test"
   }
 }

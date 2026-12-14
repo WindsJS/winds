@@ -1,0 +1,51 @@
+# AGENTS.md
+
+Winds is a compiled front-end framework: a `.winds` file goes through a Rust compiler built on oxc and comes out as DOM code plus a small signals runtime. The language is defined in `spec/SPEC.md`, and its terms in `GLOSSARY.md`.
+
+## Done means `bun run verify` passes
+
+`bun run verify` checks formatting, runs clippy with warnings as errors, runs the Rust tests, rebuilds the native addon and runs the Bun tests. Fix formatting with `cargo fmt`.
+
+- The Bun tests and the Vite plugin load the compiler through the native addon in `packages/windsjs/native/` (gitignored). After any Rust change, rebuild it with `bun run build:native`; `verify` does this for you.
+- On Windows the addon copy fails while a dev server or test run has it loaded. Stop that process first.
+
+## Snapshots
+
+Compiler output is snapshot-tested: each `crates/*/tests/fixtures/*.winds` file has a `.snap` file beside it in `tests/snapshots/`. `cargo-insta` is not installed, so update snapshots with:
+
+```sh
+INSTA_UPDATE=always INSTA_FORCE_PASS=1 cargo test -p winds_compiler
+```
+
+Then read the `.snap` diff line by line: it is the review of your change. A new syntax form or codegen path gets a line in a fixture.
+
+## Invariants
+
+- **Same-length desugar.** `winds_syntax` replaces the keywords with TypeScript of the same byte length, so oxc spans are source spans. Every rewrite of the logic keeps each byte at its offset.
+- **Names.** The compiler imports the runtime as `$` from `windsjs/internal`, and every name it generates starts with `$$`. User code that declares `$` gets W0307.
+- **Explicit ownership.** The runtime renders inside `scope()` with tracking off. Every effect, listener and child block registers its disposer with the current owner. User `effect`s are queued until their nodes are in the document.
+- **Stable ranges.** A fragment that starts with an anchor gets a leading separator node, so the first and last nodes of a block's range stay fixed while it updates.
+- **Spec first.** A language change updates `spec/SPEC.md` in the same commit. The spec is what users and AI agents learn Winds from.
+
+## Diagnostics
+
+Each user-facing error has a stable code, a span on the source that caused it, and a `help` line that says what to write instead. The code ranges are:
+
+| Range | Area |
+|---|---|
+| `W00xx` | TypeScript errors and internal errors |
+| `W01xx` | Logic |
+| `W02xx` | Markup syntax |
+| `W03xx` | Compiler checks |
+
+Take the next free number in the range. Codes are permanent: a retired code is never given a new meaning.
+
+## Style
+
+- Rust follows `rustfmt.toml` (120 columns).
+- TypeScript and JavaScript: 2-space indent, single quotes, no semicolons.
+- Comments explain why, in one line. Mark a known limit as `// shortcut: <the limit>, <when to upgrade>`.
+
+## Commits
+
+One-line Conventional Commits, for example `feat(compiler): add @switch` or `fix(runtime): keep focus on reorder`. Write the subject line only, with no body and no co-author trailer.

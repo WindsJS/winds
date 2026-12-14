@@ -204,3 +204,4 @@ No config file is needed. `index.html` is generated when the project has none.
 - **Formatter.** The `oxc_formatter` crate is an empty 0.0.0 placeholder, so the formatter (Phase 2) uses `dprint-plugin-typescript` for embedded TypeScript.
 - **CSS.** Scoping is a small selector rewriter in the compiler; it adds a `w-<hash>` class to every compound selector. Vite already minifies CSS, so lightningcss is not needed.
 - **Signals.** The runtime wraps `alien-signals` 3 (1.9 KB gzip).
+- **Native addon.** `winds_napi` (napi-rs 3) builds with MSVC on Windows and loads in Node 26 and Bun 1.4. `bun run build:native` copies it to `packages/windsjs/native/winds.<platform>-<arch>.node`.

@@ -1,0 +1,61 @@
+# Winds
+
+The front-end framework for AI: small enough to learn from one page, strict enough that AI-written code works the first time.
+
+A `.winds` file is one component: TypeScript logic, HTML markup and scoped CSS, in that order. A Rust compiler built on [oxc](https://oxc.rs) turns it into plain DOM code driven by fine-grained signals. There is no virtual DOM.
+
+```winds
+state count = 0
+derived double = count * 2
+
+<button onclick={count++}>Clicked {count} times</button>
+<p>Double: {double}</p>
+
+<style>
+  button { font: inherit }
+</style>
+```
+
+> **Status: early development.** Nothing is on npm yet. The compiler's DOM output, the runtime, the Vite plugin and `winds dev | build | preview` work. See the [roadmap](#roadmap).
+
+## Why Winds
+
+- **Write less.** TypeScript plus four keywords (`prop`, `state`, `derived`, `effect`), `@if`/`@for`/`@switch`/`@await` blocks, and HTML-style events and bindings. Components in `src/components/` need no import.
+- **One way per task.** The whole language fits in [`spec/SPEC.md`](spec/SPEC.md), small enough for an AI agent to keep in context.
+- **Errors that say what to do.** Every diagnostic has a stable code (`W0304`), an exact location and a help line.
+- **Small output.** Static HTML is cloned from templates, and only the nodes that read state update. A hello world with state ships 2.99 KB of JavaScript (gzip), TodoMVC 5.63 KB (Vite 8 production build, December 2026).
+
+Winds takes compile-away reactivity and scoped CSS from Svelte, `bind` and event modifiers from Vue, `{expressions}` and keys from React, TypeScript-first blocks from Ripple, built-in control flow from Angular, and conventions with auto-imports from Laravel.
+
+## Try it
+
+You need Rust, Bun 1.4+ and Node 22+.
+
+```sh
+bun install
+bun run build:native   # builds the compiler addon
+cd examples/todomvc
+bun run dev
+```
+
+## Repository
+
+| Path | Contents |
+|---|---|
+| `crates/winds_syntax` | Parser for `.winds` files |
+| `crates/winds_compiler` | Compiler: DOM code and scoped CSS |
+| `crates/winds_napi` | Node addon that exposes the compiler |
+| `packages/windsjs` | Runtime, Vite plugin and the `winds` CLI (npm name `windsjs`) |
+| `examples/` | `counter` and `todomvc` |
+| `spec/SPEC.md` | The language |
+
+Run every check with `bun run verify`. Working with an AI agent? See [AGENTS.md](AGENTS.md). The terms are in [GLOSSARY.md](GLOSSARY.md).
+
+## Roadmap
+
+- [x] Language spec and parser
+- [x] Compiler (DOM output, scoped CSS), runtime, Vite plugin, `winds dev | build | preview`
+- [ ] `winds fmt`, `winds lint --fix` that rewrites React, Vue, Svelte and Angular habits into Winds, `winds check --json`
+- [ ] Stores, file-based routing, server-side rendering and static export
+- [ ] `winds new`, generators, an MCP server and an AI evaluation suite
+- [ ] Editor extension and published benchmarks

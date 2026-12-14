@@ -1,0 +1,128 @@
+# Winds
+
+Winds is a compiled front-end framework: `.winds` files become DOM code that updates through signals. These are the words the spec, the code and the diagnostics use.
+
+## Files
+
+**Component**:
+A `.winds` file with markup. Its file name is its tag: `TodoItem.winds` is `<TodoItem />`.
+_Avoid_: view, widget, template
+
+**Store**:
+A `.winds` file without markup. Its top-level names are shared by the whole app under the file's name.
+_Avoid_: service, global state, context
+
+**Page**:
+A component under `src/pages/` whose file path is a URL route.
+_Avoid_: route component, screen
+
+**Layout**:
+A `_layout.winds` file that wraps the other pages of its folder.
+
+**Auto-import**:
+Using a component or store by its name, without an import statement.
+
+## Inside a file
+
+**Logic**:
+The TypeScript at the top of a file, before the markup.
+_Avoid_: script, setup
+
+**Markup**:
+The HTML part of a component, with `{expressions}` and blocks.
+_Avoid_: template, JSX, view
+
+**Keyword**:
+One of `prop`, `state`, `derived` and `effect`, the four words Winds adds to TypeScript.
+_Avoid_: rune, hook, macro
+
+**Prop**:
+A value that a component receives from its parent's tag.
+_Avoid_: attribute, input, argument
+
+**State**:
+A variable declared with `state`. Changing it, or anything inside it, updates the page.
+_Avoid_: signal, ref, observable
+
+**Derived**:
+A read-only value declared with `derived` and recomputed from the state it reads.
+_Avoid_: computed, memo
+
+**Effect**:
+A block declared with `effect`. It runs after mount, then again whenever something it reads changes.
+_Avoid_: watcher, side effect
+
+**Cleanup**:
+The function an effect returns. It runs before the effect runs again and when the component is removed.
+
+**Block**:
+An `@` construct in markup: `@if`, `@for`, `@switch` or `@await`.
+_Avoid_: directive, control flow tag
+
+**Key**:
+The expression in `@for (…; key …)` that identifies an item across updates.
+_Avoid_: track, id
+
+**Children**:
+The markup a parent writes between a component's opening and closing tags.
+_Avoid_: content, body
+
+**Slot**:
+The place, written `<slot />`, where a component shows its children.
+_Avoid_: outlet, yield
+
+**Snippet**:
+A named piece of markup with parameters, declared with `@snippet` and shown with `@render`.
+_Avoid_: named slot, render prop, partial
+
+**Binding**:
+A two-way link between state and an element or a prop, written `bind={x}` or `bind:name={x}`.
+_Avoid_: model, v-model
+
+**Ref**:
+A variable that receives a DOM element through `ref={x}`.
+
+**Modifier**:
+A suffix on an event attribute that changes when or how its handler runs, such as `.enter` or `.prevent`.
+
+**Special element**:
+`<window>`, `<document>` or `<head>`: markup that acts on something outside the component.
+
+**Scope class**:
+The `w-<hash>` class that limits a component's `<style>` to the component's own elements.
+_Avoid_: CSS module, shadow DOM
+
+## Compiler
+
+**Desugar**:
+Rewriting the keywords into plain TypeScript of the same length, so that every position still matches the source.
+
+**Diagnostic**:
+A problem the compiler reports, with a stable code such as `W0304`, the source span and a help line.
+_Avoid_: error message
+
+**Template**:
+The static HTML of a piece of markup, compiled once and cloned for each instance.
+_Avoid_: markup
+
+**Anchor**:
+A placeholder comment that marks where a block, component or slot puts its nodes.
+_Avoid_: marker, placeholder
+
+## Runtime
+
+**Signal**:
+The runtime value behind state and derived. An effect that reads a signal subscribes to it.
+
+**Owner**:
+What a rendered component or block belongs to. Disposing an owner stops every effect and listener it created.
+_Avoid_: context, root
+
+**Range**:
+The run of sibling nodes that one block branch or one list item occupies.
+
+**Delegation**:
+Handling an event type with one listener on the document, which calls the handler stored on each node from the target up.
+
+**Mount**:
+Rendering a component into an element. It returns a function that removes the component again.
