@@ -34,7 +34,7 @@ The logic is TypeScript plus four keywords. Everything else is plain TypeScript.
 | Keyword | Meaning |
 |---|---|
 | `prop name: T` | Required prop. |
-| `prop name = v` | Optional prop with a default value. |
+| `prop name = v` | Optional prop with a default value. `prop size: 'sm' \| 'lg' = 'sm'` also gives it a type. |
 | `prop name?: T` | Optional prop without a default (`undefined`). |
 | `prop ...rest` | All attributes not declared as props. |
 | `state x = v` | Reactive state. Objects and arrays are deeply reactive: `list.push(x)` and `user.name = 'A'` update the page. |
