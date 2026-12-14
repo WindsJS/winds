@@ -25,7 +25,7 @@ Options:
   --check                  fmt: change nothing; exit with 1 when a file is not formatted
   --port <n>  --host [address]  --open  --strictPort     dev and preview
   --base <path>  --mode <mode>                          dev, build and preview
-  --outDir <dir>  --sourcemap                           build; preview serves outDir
+  --outDir <dir>  --emptyOutDir  --sourcemap            build; preview serves outDir
   -v, --version            Show the version`
 
 const options = {
@@ -41,6 +41,7 @@ const options = {
   base: { type: 'string' },
   mode: { type: 'string' },
   outDir: { type: 'string' },
+  emptyOutDir: { type: 'boolean' },
   sourcemap: { type: 'boolean' },
 }
 // `--host` with no address listens on all of them, as in Vite.
@@ -115,7 +116,7 @@ async function vite(command) {
     root,
     ...given({ base: flags.base, mode: flags.mode }),
     ...(own ? {} : { configFile: false, plugins: [winds()] }),
-    build: given({ outDir: flags.outDir, sourcemap: flags.sourcemap }),
+    build: given({ outDir: flags.outDir, emptyOutDir: flags.emptyOutDir, sourcemap: flags.sourcemap }),
     server,
     preview: server,
   }

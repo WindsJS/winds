@@ -195,7 +195,7 @@ No config file is needed: without a `vite.config`, the `winds` CLI runs Vite wit
 
 ## 9. Tooling
 
-- `winds dev [root]`, `winds build [root]`, `winds preview [root]`: Vite 8 with the Winds plugin. They take Vite's `--port`, `--host`, `--open`, `--strictPort`, `--base`, `--mode`, `--outDir` and `--sourcemap`.
+- `winds dev [root]`, `winds build [root]`, `winds preview [root]`: Vite 8 with the Winds plugin. They take Vite's `--port`, `--host`, `--open`, `--strictPort`, `--base`, `--mode`, `--outDir`, `--emptyOutDir` and `--sourcemap`.
 - `winds dev` updates an edited component in place, without a reload. Each mounted instance re-renders and keeps the values of its `state` by name; a renamed `state` starts from its new initial value. The components inside it are created again, so their state starts over. An edit to `<style>` alone swaps the CSS and leaves the DOM as it is.
 - The compiled JS has a source map to the `.winds` file, so the browser's debugger and stack traces show the source. `winds build --sourcemap` writes the maps of a build.
 - `winds check [paths]` checks every `.winds` file under the paths (default: the current folder): syntax, compiler checks, lint rules and formatting. It lists each problem as `file:line:column code message` with its help line, and exits with 1 when there are problems. `--json` prints an array of `{ file, line, column, code, message, help, fixable }` instead; lines and columns start at 1, and `fixable` is there only when it is true.
