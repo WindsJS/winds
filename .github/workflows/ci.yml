@@ -1,5 +1,6 @@
 # Runs `bun run verify`, which includes the size budget, on the self-hosted Windows runner.
-# The runner needs Rust with rustfmt and clippy, Bun and Node on its PATH.
+# The job installs Bun and Node. The runner needs Rust (rustup, with rustfmt and clippy) and the
+# MSVC build tools, visible to the account the runner service runs as.
 name: CI
 on:
   push:
@@ -13,6 +14,12 @@ jobs:
     runs-on: [self-hosted, windows]
     steps:
       - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
       - run: bun install --frozen-lockfile
       - run: bun run e2e:install
       - run: bun run verify
