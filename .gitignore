@@ -4,3 +4,8 @@ dist/
 *.node
 .winds/
 packages/windsjs/test/.out/
+.cache/
+e2e/.out/
+e2e/.hmr/
+test-results/
+playwright-report/

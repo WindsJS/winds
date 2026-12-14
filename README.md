@@ -49,10 +49,11 @@ bun run dev
 | `crates/winds_napi` | Node addon that exposes the compiler |
 | `packages/windsjs` | Runtime, Vite plugin and the `winds` CLI (npm name `windsjs`) |
 | `examples/` | `counter` and `todomvc` |
+| `e2e/` | Browser tests: Playwright on headless Chromium and on [obscura](https://github.com/h4ckf0r0day/obscura) |
 | `spec/SPEC.md` | The language |
 | `spec/llms.txt` | The language in about 2,000 tokens, for AI agents |
 
-Run every check with `bun run verify`. Working with an AI agent? See [AGENTS.md](AGENTS.md). The terms are in [GLOSSARY.md](GLOSSARY.md).
+Run every check with `bun run verify`, after installing the test browsers once with `bun run e2e:install`. Working with an AI agent? See [AGENTS.md](AGENTS.md). The terms are in [GLOSSARY.md](GLOSSARY.md).
 
 ## Roadmap
 

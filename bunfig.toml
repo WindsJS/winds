@@ -1,0 +1,3 @@
+[test]
+# Playwright runs e2e/; Bun runs the tests under packages/.
+root = "packages"
