@@ -17,7 +17,7 @@ function toggle() {
 <section class={{ open }} style={{ color: open ? 'red' : 'blue' }} {...rest} ref={el}>
   <h2 title="Greeting &amp; more">{title}</h2>
   <button onclick={toggle} onmouseenter.once={() => console.log('hi')}>Toggle</button>
-  <input bind={choice} onkeydown.enter.prevent={toggle()} />
+  <input bind={choice} onkeydown.enter.prevent={toggle()} onkeydown.esc={choice = 'a'} />
   <dialog bind:open={open}>Hello <b>{user.name}</b>!</dialog>
   <Card title="Tags" count={tags.length} {open} onclose={onclose?.()}>
     @snippet footer(n: number) { <small>{n} tags</small> }

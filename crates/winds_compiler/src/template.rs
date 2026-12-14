@@ -698,7 +698,7 @@ impl<'a> Gen<'a> {
             for attr in &el.attrs {
                 match &attr.kind {
                     AttrKind::Named { name, value, .. } if is_event(name) => {
-                        self.event(&el.name, attr, name, value, true, a);
+                        self.event(&el.name, attr, name, value, false, a);
                     }
                     _ => self.err(
                         "W0315",
@@ -724,7 +724,10 @@ impl<'a> Gen<'a> {
                 }
                 AttrKind::Named { name, value, .. } => {
                     if is_event(name) {
-                        self.event(var, attr, name, value, false, a);
+                        // A delegated handler is one property per event, so a repeated event needs real listeners.
+                        let same = |a: &Attr| matches!(&a.kind, AttrKind::Named { name: n, .. } if is_event(n) && event_name(n) == event_name(name));
+                        let delegate = el.attrs.iter().filter(|a| same(a)).count() == 1;
+                        self.event(var, attr, name, value, delegate, a);
                     } else if name == "bind" {
                         self.bind(var, None, attr, value, c);
                     } else if name == "ref" || name == "bind:this" {
@@ -784,9 +787,11 @@ impl<'a> Gen<'a> {
         }
     }
 
-    fn event(&mut self, target: &str, attr: &Attr, name: &str, value: &AttrValue, global: bool, code: &mut Code) {
-        let mut it = name[2..].split('.');
-        let ev = it.next().unwrap_or("").to_ascii_lowercase();
+    /// `target` is an element variable, or `window`/`document` for their special elements.
+    fn event(&mut self, target: &str, attr: &Attr, name: &str, value: &AttrValue, delegate: bool, code: &mut Code) {
+        let global = matches!(target, "window" | "document");
+        let ev = event_name(name);
+        let it = name.split('.').skip(1);
         let AttrValue::Expr(sp) = value else {
             return self.err(
                 "W0310",
@@ -854,7 +859,7 @@ impl<'a> Gen<'a> {
             };
             h.s("}");
         }
-        if !global && opts.is_empty() && DELEGATED.contains(&ev.as_str()) {
+        if delegate && opts.is_empty() && DELEGATED.contains(&ev.as_str()) {
             code.s(&format!("{target}.$${ev} = ")).append(h).s(";\n");
             self.delegated.insert(ev);
         } else {
@@ -1240,6 +1245,11 @@ impl<'a> Gen<'a> {
         }
         out.s(")");
     }
+}
+
+/// `onkeydown.enter` → `keydown`.
+fn event_name(attr: &str) -> String {
+    attr[2..].split('.').next().unwrap_or("").to_ascii_lowercase()
 }
 
 fn object(c: Code) -> Code {

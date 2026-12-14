@@ -52,11 +52,15 @@ export default function features($$props) {
 	$.text($$n4, () => title.v);
 	$$n5.$$click = toggle;
 	$.on($$n5, "mouseenter", () => console.log("hi"), { once: true });
-	$$n6.$$keydown = (event) => {
+	$.on($$n6, "keydown", (event) => {
 		if (event.key !== "Enter") return;
 		event.preventDefault();
 		toggle();
-	};
+	});
+	$.on($$n6, "keydown", (event) => {
+		if (event.key !== "Escape") return;
+		choice.v = "a";
+	});
 	$.text($$n9, () => user.v.name);
 	{
 		function footer(n) {
@@ -129,7 +133,7 @@ export default function features($$props) {
 	$.bind_prop($$n7, "open", () => open.v, ($$v) => open.v = $$v);
 	return $$r2;
 }
-$.delegate(["click", "keydown"]);
+$.delegate(["click"]);
 /* css */
 
   section.w-1x6nvhh { padding: 1rem }
