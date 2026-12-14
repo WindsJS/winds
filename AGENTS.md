@@ -9,6 +9,7 @@ Winds is a compiled front-end framework: a `.winds` file goes through a Rust com
 - The Bun tests and the Vite plugin load the compiler through the native addon in `packages/windsjs/native/` (gitignored). After any Rust change, rebuild it with `bun run build:native`; `verify` does this for you.
 - On Windows the addon copy fails while a dev server or test run has it loaded. Stop that process first.
 - The browser tests drive each app with Playwright on headless Chromium and on obscura, a headless browser with its own engine. Install both once with `bun run e2e:install`; when obscura is missing, its tests are skipped.
+- `bun run eval` asks Claude to do the tasks in `bench/ai-eval/tasks.js` with `spec/llms.txt` as its only guide, then reports how many answers pass `winds check` as written and after `--fix`. It calls the Claude API, which is billed, so it is not part of `verify`: run it when asked, or to measure a change to `llms.txt`.
 - A spec that needs something obscura lacks skips that engine with `test.skip` and names what is missing. Its `WebSocket` carries no messages, so hot updates are tested on Chromium only.
 
 ## Snapshots

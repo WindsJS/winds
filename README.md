@@ -48,7 +48,8 @@ bun run dev
 | `crates/winds_lint` | Lint rules and their fixes, behind `winds check` |
 | `crates/winds_napi` | Node addon that exposes the compiler |
 | `packages/windsjs` | Runtime, Vite plugin and the `winds` CLI (npm name `windsjs`) |
-| `examples/` | `counter` and `todomvc` |
+| `examples/` | `counter`, `todomvc` and `blog` |
+| `bench/ai-eval` | The AI eval: 20 tasks a model answers with `llms.txt` as its only guide, graded by `winds check` |
 | `e2e/` | Browser tests: Playwright on headless Chromium and on [obscura](https://github.com/h4ckf0r0day/obscura) |
 | `spec/SPEC.md` | The language |
 | `spec/llms.txt` | The language in about 2,000 tokens, for AI agents |
@@ -67,7 +68,7 @@ Run every check with `bun run verify`, after installing the test browsers once w
 - [x] File-based routing: pages, layouts, error pages and `load()`
 - [x] `<head>`, server-side rendering with hydration (Node, Bun and any `fetch` runtime) and static export
 - [x] `winds new` (with Tailwind CSS v4), `winds make component | store | page` and `winds mcp`, an MCP server for AI agents
-- [ ] An AI evaluation suite
+- [x] An AI evaluation suite: `bun run eval`
 - [ ] Editor extension and published benchmarks
 
 ## License

@@ -7,5 +7,6 @@ packages/windsjs/test/.out/
 .cache/
 e2e/.out/
 e2e/.hmr/
+bench/ai-eval/out/
 test-results/
 playwright-report/

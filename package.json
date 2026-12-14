@@ -9,9 +9,11 @@
     "test": "cargo test --workspace && bun run build:native && bun test",
     "e2e": "playwright test -c e2e",
     "e2e:install": "playwright install --only-shell chromium && node scripts/obscura.js",
+    "eval": "bun bench/ai-eval/run.js",
     "verify": "cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && bun run test && bun run e2e"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "@playwright/test": "^1.66.0",
     "vite": "^8.4.3"
   }
