@@ -1,0 +1,95 @@
+//! The component as one TS module: hoisted imports and exports, the runtime, the
+//! templates, then the component function holding the logic and the render code.
+//! It maps its offsets back to the source, so errors point at what the user wrote.
+
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+
+use winds_syntax::{DeclKind, Logic, Span};
+
+use crate::template::{Code, Gen, Mark};
+
+pub struct Module {
+    pub text: String,
+    /// `(offset in text, offset in source, len)`, sorted by the first field.
+    segs: Vec<(usize, usize, usize)>,
+    /// Reactive declarations, by their offset in `text`.
+    pub decls: HashMap<u32, DeclKind>,
+    /// Offsets in `text` of the `{` that opens each `effect` block.
+    pub effects: HashSet<u32>,
+    /// Template bindings whose reads are rewritten, by their offset in `text`.
+    pub marks: HashMap<u32, Mark>,
+}
+
+impl Module {
+    pub fn new(logic: &Logic, hoisted: &[oxc::span::Span], generator: &Gen, body: &Code, filename: &str) -> Self {
+        let code = &logic.code;
+        let mut text = String::new();
+        let mut segs = Vec::new();
+        for s in hoisted {
+            segs.push((text.len(), s.start as usize, (s.end - s.start) as usize));
+            text += &code[s.start as usize..s.end as usize];
+            text.push('\n');
+        }
+        text += "import * as $ from 'windsjs/internal';\n";
+        text += &generator.hoisted;
+        text += &format!("export default function {}($$props) {{\n", component_name(filename));
+        let l = text.len();
+        segs.push((l, 0, code.len()));
+        let mut blanked = code.clone().into_bytes();
+        for s in hoisted {
+            for c in &mut blanked[s.start as usize..s.end as usize] {
+                if *c != b'\n' {
+                    *c = b' ';
+                }
+            }
+        }
+        text += &String::from_utf8(blanked).expect("only whole statements are blanked");
+        text += "\n;\n";
+        let t = text.len();
+        segs.extend(body.segs.iter().map(|&(a, b, c)| (a + t, b, c)));
+        text += &body.text;
+        text += "}\n";
+        if !generator.delegated.is_empty() {
+            let events: Vec<String> = generator.delegated.iter().map(|e| format!("'{e}'")).collect();
+            text += &format!("$.delegate([{}]);\n", events.join(", "));
+        }
+
+        let b = code.as_bytes();
+        let (mut decls, mut effects) = (HashMap::new(), HashSet::new());
+        for d in &logic.decls {
+            if d.kind == DeclKind::Effect {
+                let brace = (d.span.end as usize..b.len()).find(|&i| b[i] == b'{').unwrap_or(b.len());
+                effects.insert((l + brace) as u32);
+            } else {
+                decls.insert((l + d.span.start as usize) as u32, d.kind);
+            }
+        }
+        let marks = body.marks.iter().map(|&(p, m)| ((t + p) as u32, m)).collect();
+        Self { text, segs, decls, effects, marks }
+    }
+
+    /// The source offset of an offset in `text`.
+    pub fn to_src(&self, pos: usize) -> usize {
+        match self.segs.iter().rev().find(|s| s.0 <= pos) {
+            Some(&(a, b, c)) => b + (pos - a).min(c),
+            None => 0,
+        }
+    }
+
+    /// The source span of a span in `text`.
+    pub fn src_span(&self, s: oxc::span::Span) -> Span {
+        let start = self.to_src(s.start as usize);
+        Span::new(start, self.to_src(s.end as usize).max(start))
+    }
+}
+
+fn component_name(filename: &str) -> String {
+    let stem = Path::new(filename).file_stem().and_then(|s| s.to_str()).unwrap_or("Component");
+    let mut name: String =
+        stem.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '$' { c } else { '_' }).collect();
+    if name.is_empty() || name.as_bytes()[0].is_ascii_digit() {
+        name.insert(0, '_');
+    }
+    name
+}

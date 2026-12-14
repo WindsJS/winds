@@ -1,0 +1,163 @@
+//! Components: static and dynamic calls, their props object, and `<slot>`.
+
+use winds_syntax::{AttrKind, AttrValue, Element, Node, SnippetBlock};
+
+use super::Gen;
+use super::code::{Code, js_str};
+use super::events::is_event;
+use super::expr::{Kind, classify, is_ident};
+use super::tree::Ns;
+
+pub(super) fn is_component(name: &str) -> bool {
+    name.as_bytes()[0].is_ascii_uppercase() || name.contains('.')
+}
+
+/// Object key: bare when it is an identifier.
+fn key(name: &str) -> String {
+    if is_ident(name) { name.to_string() } else { js_str(name) }
+}
+
+fn object(c: Code) -> Code {
+    let mut o = Code::default();
+    o.s("{ ").append(c).s("}");
+    o
+}
+
+impl<'a> Gen<'a> {
+    pub(super) fn slot(&mut self, el: &'a Element, var: &str, ns: Ns, b: &mut Code) {
+        b.s("$.slot(").s(var).s(", $$props.children");
+        let mut head = Code::default();
+        head.s("()");
+        if let Some(f) = self.arrow(&el.children, ns, head, true) {
+            b.s(", ").append(f);
+        }
+        b.s(");\n");
+    }
+
+    pub(super) fn component_call(&mut self, el: &'a Element, var: &str, b: &mut Code) {
+        self.components.push((el.name.clone(), el.name_span));
+        self.with_snippets(el, b, |g, snippets, b| {
+            b.s(var).s(".replaceWith(").src(g.src, el.name_span).s("(");
+            g.props(el, snippets, b);
+            b.s("));\n");
+        });
+    }
+
+    pub(super) fn dynamic_component(&mut self, el: &'a Element, var: &str, b: &mut Code) {
+        self.with_snippets(el, b, |g, snippets, b| {
+            b.s("$.component(").s(var).s(", () => ").src(g.src, el.name_span).s(", ");
+            g.props(el, snippets, b);
+            b.s(");\n");
+        });
+    }
+
+    /// Snippets written inside a component tag are declared in a block around
+    /// the call, so two components may each pass a snippet with the same name.
+    fn with_snippets(
+        &mut self,
+        el: &'a Element,
+        b: &mut Code,
+        f: impl FnOnce(&mut Self, &[&'a SnippetBlock], &mut Code),
+    ) {
+        let snippets: Vec<&'a SnippetBlock> =
+            el.children.iter().filter_map(|n| if let Node::Snippet(s) = n { Some(s) } else { None }).collect();
+        if snippets.is_empty() {
+            return f(self, &[], b);
+        }
+        b.s("{\n");
+        for s in &snippets {
+            self.snippet(s, Ns::Html, b);
+        }
+        f(self, &snippets, b);
+        b.s("}\n");
+    }
+
+    /// The props object for a component: getters for anything that can change.
+    pub(super) fn props(&mut self, el: &'a Element, snippets: &[&'a SnippetBlock], out: &mut Code) {
+        let src = self.src;
+        let mut parts: Vec<Code> = Vec::new();
+        let mut cur = Code::default();
+        for attr in &el.attrs {
+            match &attr.kind {
+                AttrKind::Spread(sp) => {
+                    if !cur.text.is_empty() {
+                        parts.push(object(std::mem::take(&mut cur)));
+                    }
+                    let mut t = Code::default();
+                    t.s("() => (").src(src, *sp).s(")");
+                    parts.push(t);
+                }
+                AttrKind::Shorthand(sp) => {
+                    cur.s("get ").s(&key(sp.of(src))).s("() { return ").src(src, *sp).s(" }, ");
+                }
+                AttrKind::Named { name, value, .. } => {
+                    if let Some(p) = name.strip_prefix("bind:") {
+                        let AttrValue::Expr(sp) = value else {
+                            self.err("W0312", "`bind` needs a variable", attr.span, Some("Write `bind:open={show}`."));
+                            continue;
+                        };
+                        let k = key(p);
+                        cur.s("get ").s(&k).s("() { return ").src(src, *sp).s(" }, ");
+                        cur.s("set ").s(&k).s("($$v) { ").src(src, *sp).s(" = $$v }, ");
+                    } else if name == "bind" || name == "ref" {
+                        self.err(
+                            "W0314",
+                            format!("`{name}` on a component needs a prop name"),
+                            attr.span,
+                            Some("Write `bind:value={x}`."),
+                        );
+                    } else {
+                        let k = key(name);
+                        match value {
+                            AttrValue::Expr(sp) => {
+                                let kind = classify(sp.of(src));
+                                if is_event(name) && kind == Kind::Action {
+                                    cur.s(&k).s(": (event) => { ").src(src, *sp).s("; }, ");
+                                } else if matches!(kind, Kind::Literal | Kind::Function)
+                                    || (kind == Kind::Ident && !self.is_reactive(sp.of(src)))
+                                {
+                                    cur.s(&k).s(": ").src(src, *sp).s(", ");
+                                } else {
+                                    cur.s("get ").s(&k).s("() { return (").src(src, *sp).s(") }, ");
+                                }
+                            }
+                            AttrValue::Parts(_) => {
+                                cur.s("get ").s(&k).s("() { return ");
+                                self.value(value, &mut cur);
+                                cur.s(" }, ");
+                            }
+                            _ => {
+                                cur.s(&k).s(": ");
+                                self.value(value, &mut cur);
+                                cur.s(", ");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for s in snippets {
+            cur.s(&key(s.name.of(src))).s(": ").src(src, s.name).s(", ");
+        }
+        let mut head = Code::default();
+        head.s("()");
+        if let Some(f) = self.arrow(&el.children, Ns::Html, head, false) {
+            cur.s("children: ").append(f).s(", ");
+        }
+        if !cur.text.is_empty() || parts.is_empty() {
+            parts.push(object(cur));
+        }
+        if parts.len() == 1 && !parts[0].text.starts_with("()") {
+            out.append(parts.pop().unwrap());
+            return;
+        }
+        out.s("$.merge(");
+        for (i, p) in parts.into_iter().enumerate() {
+            if i > 0 {
+                out.s(", ");
+            }
+            out.append(p);
+        }
+        out.s(")");
+    }
+}
