@@ -1,6 +1,7 @@
 {
   "name": "windsjs",
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "bin": { "winds": "./src/cli.js" },
   "exports": {
@@ -17,5 +18,10 @@
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
     "vite": "^8.4.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mysbryce/winds.git",
+    "directory": "packages/windsjs"
   }
 }

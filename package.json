@@ -1,6 +1,7 @@
 {
   "name": "winds-monorepo",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "workspaces": ["packages/*", "examples/*"],
   "scripts": {

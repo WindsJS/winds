@@ -64,3 +64,7 @@ Run every check with `bun run verify`. Working with an AI agent? See [AGENTS.md]
 - [ ] Stores, file-based routing, server-side rendering and static export
 - [ ] `winds new`, generators, an MCP server and an AI evaluation suite
 - [ ] Editor extension and published benchmarks
+
+## License
+
+[MIT](LICENSE): use Winds and what you build with it in any project, commercial or not, as with React, Vue and Svelte.
