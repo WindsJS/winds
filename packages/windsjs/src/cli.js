@@ -3,6 +3,7 @@
 // the other commands use the compiler alone. --json prints machine-readable output.
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
 const HELP = `Usage: winds <command> [options]
@@ -15,7 +16,7 @@ Commands:
   check [paths]            List syntax, compiler, lint and format problems
   fmt [paths]              Format .winds files in place
   explain <code>           Explain a diagnostic code, such as W0304
-  new <folder>             Create a project
+  new <folder>             Create a project, styled with Tailwind CSS
   make component <Name>    Add src/components/<Name>.winds
   make store <name>        Add src/stores/<name>.winds
   mcp                      Serve the tools to AI agents over MCP (stdio)
@@ -112,14 +113,15 @@ const commands = {
 
 async function vite(command) {
   const { createBuilder, createServer, preview, resolveConfig } = await import('vite')
-  const { default: winds } = await import('./vite.js')
+  const { default: winds, tailwind } = await import('./vite.js')
   const root = path.resolve(args[0] ?? '.')
   const own = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'].some((ext) => existsSync(path.join(root, `vite.config.${ext}`)))
   const server = given({ port: flags.port && Number(flags.port), host: flags.host, open: flags.open, strictPort: flags.strictPort })
   const config = {
     root,
     ...given({ base: flags.base, mode: flags.mode }),
-    ...(own ? {} : { configFile: false, plugins: [winds()] }),
+    // A project with a vite.config adds Tailwind's plugin itself.
+    ...(own ? {} : { configFile: false, plugins: [winds(), tailwind(root)] }),
     build: given({ outDir: flags.outDir, emptyOutDir: flags.emptyOutDir, sourcemap: flags.sourcemap }),
     server,
     preview: server,
@@ -137,7 +139,6 @@ async function vite(command) {
   // A site with pages runs its server, which renders each page and serves the browser's files.
   if (command === 'preview' && existsSync(app)) {
     const { serve } = await import('./node.js')
-    const { pathToFileURL } = await import('node:url')
     const { default: site } = await import(pathToFileURL(app).href)
     const host = flags.host ?? 'localhost'
     const s = await serve(site, { dir: path.join(out, 'client'), port: flags.port ? Number(flags.port) : 4173, host })

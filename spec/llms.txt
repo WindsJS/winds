@@ -188,6 +188,8 @@ prop post: Post
 
 `<style>` is scoped: its selectors match only this component's elements. `:global(.x)` matches anywhere.
 
+A project made by `winds new` has Tailwind CSS v4: style with its classes, such as `class="flex gap-4"`, and keep `<style>` for what classes cannot say.
+
 ## Habits from other frameworks
 
 | Instead of | Write |

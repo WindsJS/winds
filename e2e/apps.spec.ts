@@ -50,6 +50,9 @@ test('a project from winds new builds and runs, with a page per file and a store
   await page.goto(process.env.E2E_NEW!)
   const heading = page.getByRole('heading')
   await expect(heading).toHaveText('Hello Winds')
+  // Tailwind found the classes in the .winds files.
+  await expect(page.getByRole('navigation')).toHaveCSS('display', 'flex')
+  await expect(heading).toHaveCSS('font-size', '30px')
   await page.getByLabel('Name').fill('AI')
   await expect(heading).toHaveText('Hello AI')
   await page.getByRole('button').click()

@@ -21,7 +21,7 @@ The Winds reference follows.
 
 `
 
-const LAYOUT = `<nav>
+const LAYOUT = `<nav class="flex gap-4 text-sky-700">
   <a href="/">Home</a>
   <a href="/about">About</a>
 </nav>
@@ -38,20 +38,22 @@ const LAYOUT = `<nav>
 </style>
 `
 
-const HOME = `<h1>{user.greeting}</h1>
-<input bind={user.name} aria-label="Name" />
+const HOME = `<h1 class="text-3xl font-bold">{user.greeting}</h1>
+<input bind={user.name} aria-label="Name" class="my-4 rounded border px-2 py-1" />
 <Counter step={2} />
 `
 
-const ABOUT = `<h1>About</h1>
-<p>{user.greeting} from another page: a store keeps its state from page to page.</p>
+const ABOUT = `<h1 class="text-3xl font-bold">About</h1>
+<p class="mt-4">{user.greeting} from another page: a store keeps its state from page to page.</p>
 `
 
 const COUNTER = `prop step = 1
 state count = 0
 derived double = count * 2
 
-<button onclick={count += step}>Clicked {count} {count === 1 ? 'time' : 'times'}</button>
+<button class="rounded bg-sky-600 px-3 py-1 text-white" onclick={count += step}>
+  Clicked {count} {count === 1 ? 'time' : 'times'}
+</button>
 <p>Double: {double}</p>
 `
 
@@ -69,11 +71,11 @@ export function project(dir) {
     type: 'module',
     scripts: { dev: 'winds dev', build: 'winds build', preview: 'winds preview', check: 'winds check' },
     dependencies: { windsjs: `^${pkg.version}` },
-    devDependencies: { vite: pkg.devDependencies.vite },
+    devDependencies: Object.fromEntries(['@tailwindcss/vite', 'tailwindcss', 'vite'].map((d) => [d, pkg.devDependencies[d]])),
   }
   const files = {
     'package.json': JSON.stringify(manifest, null, 2) + '\n',
-    'src/app.css': 'body {\n  font-family: system-ui, sans-serif;\n}\n',
+    'src/app.css': '@import "tailwindcss";\n',
     'src/pages/_layout.winds': LAYOUT,
     'src/pages/index.winds': HOME,
     'src/pages/about.winds': ABOUT,

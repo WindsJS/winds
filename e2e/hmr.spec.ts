@@ -3,7 +3,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer, type ViteDevServer } from 'vite'
-import winds from '../packages/windsjs/src/vite.js'
+import winds, { tailwind } from '../packages/windsjs/src/vite.js'
 import { expect, test } from './fixtures.ts'
 import { link, winds as cli } from './setup.ts'
 
@@ -23,7 +23,7 @@ test.beforeAll(async ({}, info) => {
     root,
     configFile: false,
     logLevel: 'warn',
-    plugins: [winds()],
+    plugins: [winds(), tailwind(root)],
     server: { host: '127.0.0.1', port: 0 },
   })
   await server.listen()
@@ -51,6 +51,12 @@ test('an edit re-renders the component in place, and a style edit only swaps the
   edit('src/components/Counter.winds', 'Clicked {count}', 'Pressed {count}')
   await expect(button).toHaveText('Pressed 2 times')
   await expect(page.getByText('Double: 4')).toBeVisible()
+  expect(await marked(page)).toBe(1)
+
+  // A Tailwind class that no file used before reaches the CSS.
+  edit('src/components/Counter.winds', 'px-3', 'px-6')
+  await expect(button).toHaveCSS('padding-left', '24px')
+  await expect(button).toHaveText('Pressed 2 times')
   expect(await marked(page)).toBe(1)
 
   // The counter lives inside the layout: re-rendering the layout would reset it.

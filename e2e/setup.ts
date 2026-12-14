@@ -17,10 +17,12 @@ const dist = (name: string) => path.join(out, 'dist', name)
 /** `winds` run with `args`; its output is in the error when it fails. */
 export const winds = (...args: string[]) => execFileSync(process.execPath, [cli, ...args], { encoding: 'utf8' })
 
-/** Lets `dir` import `windsjs` from this checkout, as if it were installed. */
+/** Lets `dir` import `windsjs`, and the Tailwind packages that winds new adds, from this checkout, as if installed. */
 export function link(dir: string) {
-  mkdirSync(path.join(dir, 'node_modules'), { recursive: true })
+  mkdirSync(path.join(dir, 'node_modules/@tailwindcss'), { recursive: true })
   symlinkSync(at('packages/windsjs'), path.join(dir, 'node_modules/windsjs'), 'junction')
+  for (const name of ['tailwindcss', '@tailwindcss/vite'])
+    symlinkSync(at(`packages/windsjs/node_modules/${name}`), path.join(dir, 'node_modules', name), 'junction')
 }
 
 /** The URL `winds preview` prints once it listens. */

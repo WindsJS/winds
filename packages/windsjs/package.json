@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
-  "bin": { "winds": "./src/cli.js" },
+  "bin": {
+    "winds": "./src/cli.js"
+  },
   "exports": {
     ".": "./src/runtime/index.ts",
     "./internal": "./src/runtime/internal.ts",
@@ -21,6 +23,8 @@
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
     "vite": "^8.4.3"
   },
   "repository": {

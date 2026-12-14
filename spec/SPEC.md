@@ -195,7 +195,7 @@ src/pages/_error.winds          → errors and unknown URLs, for its folder and 
 ## 7. Styles
 
 - `<style>` is scoped: selectors only match elements of this component. `:global(.x)` matches anywhere.
-- Global CSS lives in `src/app.css`. With pages, the generated entry loads it; a project with its own entry script imports it there. `winds new` writes it as plain CSS; a Tailwind template is planned.
+- Global CSS lives in `src/app.css`. With pages, the generated entry loads it; a project with its own entry script imports it there. `winds new` sets up Tailwind CSS v4: `src/app.css` holds `@import "tailwindcss";`, and its classes work in every `.winds` file, beside scoped `<style>`. Without a `vite.config`, `winds dev`, `build` and `preview` add Tailwind's Vite plugin when the project has `@tailwindcss/vite`; a project with a `vite.config` adds it there.
 
 ## 8. Project layout
 

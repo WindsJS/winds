@@ -1,7 +1,9 @@
 // Vite plugin: compiles .winds files, serves their scoped CSS, auto-imports src/components/** and
 // src/stores/**, routes src/pages/** and renders them on the server, and hot-updates components in place.
 import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { compile } from './native.js'
 import { findImports, norm } from './project.js'
 import { entry, server as serverModule } from './routes.js'
@@ -25,6 +27,17 @@ const SHELL = `<!doctype html>
 `
 
 /** @returns {import('vite').Plugin} */
+/** Tailwind's Vite plugin when the project in `root` has it installed, as winds new sets up; null otherwise. */
+export function tailwind(root) {
+  let file
+  try {
+    file = createRequire(path.join(root, 'package.json')).resolve('@tailwindcss/vite')
+  } catch {
+    return null
+  }
+  return import(pathToFileURL(file).href).then((m) => m.default())
+}
+
 export default function winds() {
   let root = process.cwd()
   /** Component or store name → import path. */
