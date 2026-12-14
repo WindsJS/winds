@@ -36,3 +36,9 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run e2e:install
       - run: bun run verify
+      - name: Compare sizes with Svelte, Solid and Vue Vapor
+        working-directory: bench/size
+        run: |
+          bun install --frozen-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node run.js

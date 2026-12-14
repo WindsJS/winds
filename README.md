@@ -23,7 +23,7 @@ derived double = count * 2
 - **Write less.** TypeScript plus four keywords (`prop`, `state`, `derived`, `effect`), `@if`/`@for`/`@switch`/`@await` blocks, and HTML-style events and bindings. Components in `src/components/` need no import.
 - **One way per task.** The whole language fits in [`spec/llms.txt`](spec/llms.txt), about 2,000 tokens, small enough for an AI agent to keep in context. [`spec/SPEC.md`](spec/SPEC.md) is the full spec.
 - **Errors that say what to do.** Every diagnostic has a stable code (`W0304`), an exact location and a help line.
-- **Small output.** Static HTML is cloned from templates, and only the nodes that read state update. A hello world with state ships 2.78 KB of JavaScript (gzip), TodoMVC 5.51 KB (Vite 8 production build, December 2026). `bun run size` fails when they pass 3 KB and 7 KB.
+- **Small output.** Static HTML is cloned from templates, and only the nodes that read state update. A hello world with state ships 2.78 KB of JavaScript (gzip), TodoMVC 5.51 KB (Vite 8 production build, December 2026): under a third of the same apps in Svelte, Solid or Vue Vapor ([benchmarks](#benchmarks)). `bun run size` fails when they pass 3 KB and 7 KB.
 - **Fast builds.** The Rust compiler turns a component into DOM code and a source map in about 0.2 ms on one thread (`cargo bench -p winds_compiler`, December 2026).
 
 Winds takes compile-away reactivity and scoped CSS from Svelte, `bind` and event modifiers from Vue, `{expressions}` and keys from React, TypeScript-first blocks from Ripple, built-in control flow from Angular, and conventions with auto-imports from Laravel.
@@ -50,12 +50,24 @@ bun run dev
 | `crates/winds_napi` | Node addon that exposes the compiler |
 | `packages/windsjs` | Runtime, Vite plugin and the `winds` CLI (npm name `windsjs`) |
 | `examples/` | `counter`, `todomvc` and `blog` |
+| `bench/size` | The counter and TodoMVC in Svelte, Solid and Vue Vapor, to compare sizes |
 | `bench/ai-eval` | The AI eval: 20 tasks a model answers with `llms.txt` as its only guide, graded by `winds check` |
 | `e2e/` | Browser tests: Playwright on headless Chromium and on [obscura](https://github.com/h4ckf0r0day/obscura) |
 | `spec/SPEC.md` | The language |
 | `spec/llms.txt` | The language in about 2,000 tokens, for AI agents |
 
 Run every check with `bun run verify`, after installing the test browsers once with `bun run e2e:install`. Working with an AI agent? See [AGENTS.md](AGENTS.md). The terms are in [GLOSSARY.md](GLOSSARY.md).
+
+## Benchmarks
+
+The same counter and TodoMVC in each framework, built for production with Vite 8, December 2026. The table counts JavaScript only, gzipped: each framework puts its CSS in a separate file.
+
+| JS, gzip | Winds | Svelte 5.61.0 | Solid 2.0.5 | Vue Vapor 3.6.0-rc.19 |
+|---|---:|---:|---:|---:|
+| counter | 2.78 kB | 11.81 kB | 11.80 kB | 17.74 kB |
+| todomvc | 5.51 kB | 18.86 kB | 23.34 kB | 25.52 kB |
+
+Run it with `bun install && node run.js` in `bench/size`. CI writes the table to the summary of each run.
 
 ## Roadmap
 
@@ -70,7 +82,8 @@ Run every check with `bun run verify`, after installing the test browsers once w
 - [x] `<head>`, server-side rendering with hydration (Node, Bun and any `fetch` runtime) and static export
 - [x] `winds new` (with Tailwind CSS v4), `winds make component | store | page` and `winds mcp`, an MCP server for AI agents
 - [x] An AI evaluation suite: `bun run eval`
-- [ ] Editor extension and published benchmarks
+- [x] Size and compile-time benchmarks
+- [ ] Editor extension and a js-framework-benchmark entry
 
 ## License
 
