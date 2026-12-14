@@ -23,6 +23,9 @@ export const check = native.check
 /** The file with every safe fix applied and formatted, and the problems left in it. @type {(source: string, filename: string, autoImports?: Record<string, string>) => { code: string, diagnostics: Diagnostic[] }} */
 export const fix = native.fix
 
+/** One file as TypeScript for winds check, and `[offset in code, offset in source, length]` byte triples for each piece copied from the source; null when it does not parse. @type {(source: string, filename: string, autoImports?: Record<string, string>) => { code: string, segs: number[] } | null} */
+export const types = native.types
+
 /** The language reference written for AI agents (spec/llms.txt). @type {() => string} */
 export const docs = native.docs
 

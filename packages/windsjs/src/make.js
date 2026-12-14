@@ -71,7 +71,7 @@ export function project(dir) {
     type: 'module',
     scripts: { dev: 'winds dev', build: 'winds build', preview: 'winds preview', check: 'winds check' },
     dependencies: { windsjs: `^${pkg.version}` },
-    devDependencies: Object.fromEntries(['@tailwindcss/vite', 'tailwindcss', 'vite'].map((d) => [d, pkg.devDependencies[d]])),
+    devDependencies: Object.fromEntries(['@tailwindcss/vite', 'tailwindcss', 'typescript', 'vite'].map((d) => [d, pkg.devDependencies[d]])),
   }
   const files = {
     'package.json': JSON.stringify(manifest, null, 2) + '\n',

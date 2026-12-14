@@ -7,3 +7,21 @@ W0302 `derived total` needs a value `total`
 W0305 Reactive declarations need a plain name `{ a }`
 W0304 `d` is derived and cannot be assigned `d`
 W0316 Unknown component `Missing` `Missing`
+/* types */
+type $$S = { a: typeof a; };
+type $$Props = { children?: $$Snippet; };
+declare const $$default: (props: $$Props) => Node;
+export default $$default;
+let     total
+let   { a } = { a: 1 }
+let     d = 1
+
+function f() {
+  d = 2
+}
+;
+function $$markup({ a }: $$S) {
+$$component(Missing, {
+});
+$$on<'click', $$El<'p'>>(f);
+}

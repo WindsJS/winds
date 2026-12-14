@@ -115,6 +115,23 @@ fn diagnostic(source: &str, d: winds_syntax::Diagnostic) -> Diagnostic {
     }
 }
 
+#[napi(object)]
+pub struct Types {
+    /// TypeScript that `tsc` checks in place of the file.
+    pub code: String,
+    /// `[offset in code, offset in source, length]` in bytes, three numbers per piece copied from the source.
+    pub segs: Vec<u32>,
+}
+
+/// One `.winds` file as TypeScript for `winds check` to type-check, or nothing when it does not parse.
+/// `autoImports` maps names to paths TypeScript resolves, such as `~/components/Card.winds`.
+#[napi(catch_unwind)]
+pub fn types(source: String, filename: String, auto_imports: Option<HashMap<String, String>>) -> Option<Types> {
+    let out = winds_compiler::types(&source, &filename, &auto_imports.unwrap_or_default())?;
+    let segs = out.segs.into_iter().flat_map(|(a, b, c)| [a as u32, b as u32, c as u32]).collect();
+    Some(Types { code: out.code, segs })
+}
+
 /// The language reference written for AI agents, `spec/llms.txt`.
 #[napi]
 pub fn docs() -> String {

@@ -4,3 +4,9 @@ expression: snap
 ---
 W0317 A store has no markup `<p>{count}</p>`
 W0318 A store has no props `prop`
+/* types */
+declare const $$default: { readonly id: typeof id; count: typeof count; };
+export default $$default;
+declare let  id: string
+let   count = 0
+;

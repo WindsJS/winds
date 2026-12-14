@@ -8,6 +8,8 @@
 //!    semantic analysis, and makes it a `.v` read or write.
 //! 6. `print` (parse #3) strips the types and prints JS.
 //! 7. `sourcemap` carries the printer's map back through 5 and 4 to the source.
+//!
+//! `types` writes the same file as TypeScript for `tsc`, which `winds check` runs.
 
 use std::collections::HashMap;
 
@@ -23,10 +25,12 @@ mod reactive;
 mod sourcemap;
 mod store;
 mod template;
+mod types;
 
 pub use diagnostics::explain;
 use module::Module;
 use template::{Code, Gen};
+pub use types::{Types, types};
 
 pub struct Options<'a> {
     /// Path of the file: names the component and seeds the CSS scope class.

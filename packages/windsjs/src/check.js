@@ -1,9 +1,10 @@
-// winds check: reports the syntax errors, compiler checks, lint findings and formatting of every
-// .winds file. With --fix it first rewrites what it can, and writes the files it changed.
+// winds check: reports the syntax errors, compiler checks, lint findings, formatting and types of
+// every .winds file. With --fix it first rewrites what it can, and writes the files it changed.
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import * as native from './native.js'
 import { describe, files, findImports, norm, plural, problem, projectRoot } from './project.js'
+import { typecheck } from './types.js'
 
 /**
  * The problems in every .winds file under `targets`, after fixing what can be fixed when `fix` is set.
@@ -30,6 +31,16 @@ export function check(targets, { fix = false } = {}) {
       }
     }
     problems.push(...diagnostics.map((d) => problem(file, d)))
+  }
+  // Types last, once per project and after the fixes: a file's types depend on the files it uses.
+  const within = targets.map((t) => path.resolve(t))
+  for (const root of imports.keys()) {
+    const found = typecheck(root)
+    if (!found) console.warn('[winds] Types not checked: TypeScript is not installed. Run `bun add -d typescript`.')
+    for (const p of found ?? []) {
+      const wanted = within.some((t) => p.file === t || p.file.startsWith(t + path.sep))
+      if (wanted || path.basename(p.file) === 'tsconfig.json') problems.push({ ...p, file: norm(path.relative(process.cwd(), p.file)) })
+    }
   }
   return { files: all.length, fixed, problems }
 }

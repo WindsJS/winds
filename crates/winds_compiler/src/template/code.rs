@@ -21,11 +21,11 @@ pub struct Code {
 }
 
 impl Code {
-    pub(super) fn s(&mut self, t: &str) -> &mut Self {
+    pub(crate) fn s(&mut self, t: &str) -> &mut Self {
         self.text.push_str(t);
         self
     }
-    pub(super) fn src(&mut self, src: &str, span: Span) -> &mut Self {
+    pub(crate) fn src(&mut self, src: &str, span: Span) -> &mut Self {
         self.segs.push((self.text.len(), span.start as usize, (span.end - span.start) as usize));
         self.text.push_str(span.of(src));
         self
@@ -34,7 +34,7 @@ impl Code {
         self.marks.push((self.text.len(), m));
         self.src(src, span)
     }
-    pub(super) fn append(&mut self, o: Code) -> &mut Self {
+    pub(crate) fn append(&mut self, o: Code) -> &mut Self {
         let d = self.text.len();
         self.segs.extend(o.segs.into_iter().map(|(a, b, c)| (a + d, b, c)));
         self.marks.extend(o.marks.into_iter().map(|(a, m)| (a + d, m)));
@@ -43,7 +43,7 @@ impl Code {
     }
 }
 
-pub(super) fn js_str(s: &str) -> String {
+pub(crate) fn js_str(s: &str) -> String {
     let mut o = String::with_capacity(s.len() + 2);
     o.push('\'');
     for c in s.chars() {

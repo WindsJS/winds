@@ -95,3 +95,41 @@ export default function $$Todo_app($$props) {
 		return "<p class=\"muted w-16uthxu\">Nothing yet</p>";
 	}) + "<!--]-->";
 }
+/* types */
+import TodoItem from "/src/components/TodoItem.winds";
+type $$S = { title: typeof title; onsave: typeof onsave; todos: typeof todos; text: typeof text; };
+type $$Props = { title?: typeof title; onsave?: typeof onsave; children?: $$Snippet; };
+declare const $$default: (props: $$Props) => Node;
+export default $$default;
+// src/components/TodoApp.winds
+import type { Todo } from '~/lib/types'
+
+let  title = 'Todos'
+declare let  onsave : ((t: Todo) => void) | undefined
+let   todos: Todo[] = []
+let   text = ''
+let     left = todos.filter(t => !t.done).length
+
+function add() {
+  todos.push({ id: crypto.randomUUID(), text, done: false })
+  text = ''
+}
+
+;()=>  { localStorage.todos = JSON.stringify(todos) }
+;
+function $$markup({ title, onsave, todos, text }: $$S) {
+(title);
+(left);
+$$on<'submit', $$El<'form'>>(add);
+text = $$text(text);
+(!text);
+for (const todo of $$list(todos)) {
+(todo.id);
+$$component(TodoItem, {
+todo,
+ondone: () => { onsave?.(todo); },
+});
+}
+{
+}
+}

@@ -21,8 +21,11 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use winds_syntax::{Diagnostic, Node, Span};
 
-use code::js_str;
+pub(crate) use code::js_str;
 pub use code::{Code, Mark};
+pub(crate) use components::is_component;
+pub(crate) use events::{event_name, is_event};
+pub(crate) use expr::{Kind, classify, is_ident, split_call};
 use tree::{K, Ns, TN, fix, is_dyn, needs_var, sep};
 
 pub struct Gen<'a> {

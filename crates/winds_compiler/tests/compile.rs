@@ -1,5 +1,6 @@
 //! Snapshot of the JS, CSS and diagnostics compiled from every fixture in tests/fixtures, where
-//! the files in tests/fixtures/stores compile as stores, then of each component's server build.
+//! the files in tests/fixtures/stores compile as stores, then of each component's server build,
+//! then of the TypeScript `winds check` type-checks.
 
 use std::collections::HashMap;
 
@@ -30,6 +31,14 @@ fn fixtures() {
         }
         if folder == "components" && !server.js.is_empty() {
             snap += &format!("/* ssr */\n{}", server.js);
+        }
+        if let Some(types) = winds_compiler::types(&src, &filename, &auto) {
+            // The logic is copied with its keywords desugared; markup is copied as it is.
+            let markup = winds_syntax::parse(&src).logic.span.end as usize;
+            for &(a, b, len) in types.segs.iter().filter(|s| s.1 >= markup) {
+                assert_eq!(types.code[a..a + len], src[b..b + len], "{name}: a piece of the types is not its source");
+            }
+            snap += &format!("/* types */\n{}", types.code);
         }
         insta::assert_snapshot!(name, snap);
     }

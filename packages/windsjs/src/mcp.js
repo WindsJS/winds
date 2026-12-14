@@ -35,7 +35,7 @@ const tools = {
   },
   check: {
     description:
-      'Every problem in the .winds files: syntax, compiler checks, lint rules and formatting, each with a help line that says what to write instead. With fix, it first rewrites what it can and formats the files. Done means it finds no problems.',
+      'Every problem in the .winds files: syntax, compiler checks, lint rules, formatting and types, each with a help line that says what to write instead. With fix, it first rewrites what it can and formats the files. Done means it finds no problems.',
     inputSchema: { type: 'object', properties: { paths, fix: { type: 'boolean', description: 'Rewrite what can be fixed.' } } },
     run: (a) => check(inside(a.paths), { fix: a.fix === true }),
   },

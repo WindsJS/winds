@@ -45,6 +45,24 @@ test('winds check reports each problem with its place and help', () => {
   }
 })
 
+test('winds check reports type errors at their place in the .winds file', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'winds-types-'))
+  try {
+    writeFileSync(path.join(dir, 'package.json'), '{}')
+    mkdirSync(path.join(dir, 'src/components'), { recursive: true })
+    writeFileSync(path.join(dir, 'src/components/Card.winds'), 'prop title: string\n\n<h2>{title}</h2>\n')
+    writeFileSync(path.join(dir, 'src/App.winds'), 'state count = 0\n\n<p>{count.foo}</p>\n<button onclick={(e) => e.key}>+</button>\n<Card title={count} />\n')
+
+    const r = winds(['check', '--json'], dir)
+    type Problem = { file: string; line: number; column: number; code: string; message: string }
+    const found = JSON.parse(r.out).map((p: Problem) => `${p.file}:${p.line}:${p.column} ${p.code} ${p.message.slice(-8)}`)
+    expect(found).toEqual(['src/App.winds:3:11 W0003 (TS2339)', 'src/App.winds:4:27 W0003 (TS2339)', 'src/App.winds:5:7 W0003 (TS2322)'])
+    expect(r.code).toBe(1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('winds check --fix rewrites habits from other frameworks into Winds', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'winds-fix-'))
   try {

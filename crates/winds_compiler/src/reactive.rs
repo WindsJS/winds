@@ -200,7 +200,7 @@ fn references(
 
 /// Imports for names the module uses but does not declare: auto-imported components
 /// and `windsjs` builtins. Any other unknown component is an error.
-fn imports(
+pub(crate) fn imports(
     scoping: &Scoping,
     components: &[(String, Span)],
     auto_imports: &HashMap<String, String>,

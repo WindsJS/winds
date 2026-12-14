@@ -53,3 +53,28 @@ export default $.store(() => {
 		}
 	};
 });
+/* types */
+declare const $$default: { readonly CURRENCY: typeof CURRENCY; items: typeof items; coupon: typeof coupon; readonly total: typeof total; readonly tax: typeof tax; readonly saved: typeof saved; readonly add: typeof add; readonly Line: typeof Line; };
+export default $$default;
+import type { Item } from '~/lib/types'
+
+export const CURRENCY = 'USD'
+
+let   items: Item[] = []
+let   coupon = ''
+let     total = items.reduce((sum, i) => sum + i.price * i.qty, 0)
+const tax = 0.07
+let saved = 0
+
+function add(item: Item): void
+function add(item: Item) {
+  items.push(item)
+}
+
+class Line {}
+
+;()=>  {
+  localStorage.setItem('cart', JSON.stringify(items))
+  saved++
+}
+;

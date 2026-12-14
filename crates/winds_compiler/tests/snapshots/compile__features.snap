@@ -227,3 +227,84 @@ export default function $$Features($$props) {
 		return "<span class=\"w-1x6nvhh\">" + $.t(i.v) + ": " + $.t(format(tag.v)) + "</span>";
 	}) + "<!--]--></section>";
 }
+/* types */
+import Card from "/src/components/Card.winds";
+type $$S = { user: typeof user; onclose: typeof onclose; rest: typeof rest; open: typeof open; tags: typeof tags; choice: typeof choice; el: typeof el; };
+type $$Props = { user: typeof user; onclose?: typeof onclose; [key: string]: unknown; children?: $$Snippet; };
+declare const $$default: (props: $$Props) => Node;
+export default $$default;
+import { format } from '~/lib/format'
+export const SIZES = ['s', 'm'] as const
+export type { Item } from '~/lib/types'
+
+declare let  user: { name: string; avatar?: string }
+declare let  onclose : (() => void) | undefined
+declare let     rest: Record<string, unknown>
+let   open = false
+let   tags: string[] = []
+let   choice = 'a'
+let   el: HTMLElement | undefined
+let     title = `Hi ${user.name}`
+
+function toggle() {
+  open = !open
+}
+;
+function $$markup({ user, onclose, rest, open, tags, choice, el }: $$S) {
+$$on<'keydown', Window>((event) => { open = false; });
+(title);
+(user.name);
+({ open });
+({ color: open ? 'red' : 'blue' });
+(rest);
+el = $$el<'section'>();
+(title);
+$$on<'click', $$El<'button'>>(toggle);
+$$on<'mouseenter', $$El<'button'>>(() => console.log('hi'));
+choice = $$text(choice);
+$$on<'keydown', $$El<'input'>>((event) => { toggle(); });
+$$on<'keydown', $$El<'input'>>((event) => { choice = 'a'; });
+open = $$el<'dialog'>().open;
+(user.name);
+tags = $$checked(tags);
+choice = $$text(choice);
+(user.avatar);
+$$component(Card, {
+title: 'Tags',
+count: (tags.length),
+open,
+onclose: () => { onclose?.(); },
+footer: $$snippet<$$Prop<typeof Card, 'footer'>>((n: number) => {
+(n);
+}),
+children: $$snippet<$$Prop<typeof Card, 'children'>>(() => {
+}),
+});
+switch (choice) {
+case ('a'):
+{
+}
+break;
+case ('b'):
+case ('c'):
+{
+}
+break;
+default:
+{
+}
+break;
+}
+{
+}
+$$await((fetch('/api').then(r => r.json())), (data) => {
+(JSON.stringify(data));
+}, (err) => {
+(err.message);
+});
+for (const tag of $$list(tags)) {
+const i = 0 as number;
+(i);
+(format(tag));
+}
+}

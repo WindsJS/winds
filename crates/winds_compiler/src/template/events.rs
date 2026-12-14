@@ -35,12 +35,12 @@ const DELEGATED: [&str; 23] = [
     "touchstart",
 ];
 
-pub(super) fn is_event(name: &str) -> bool {
+pub(crate) fn is_event(name: &str) -> bool {
     name.len() > 2 && name.starts_with("on") && name.as_bytes()[2].is_ascii_alphabetic()
 }
 
 /// `onkeydown.enter` → `keydown`.
-pub(super) fn event_name(attr: &str) -> String {
+pub(crate) fn event_name(attr: &str) -> String {
     attr[2..].split('.').next().unwrap_or("").to_ascii_lowercase()
 }
 

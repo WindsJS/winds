@@ -8,7 +8,7 @@ use winds_syntax::Span;
 use winds_syntax::js::{self, Tok};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Kind {
+pub(crate) enum Kind {
     Ident,
     Member,
     Function,
@@ -18,7 +18,7 @@ pub(super) enum Kind {
     Other,
 }
 
-pub(super) fn classify(text: &str) -> Kind {
+pub(crate) fn classify(text: &str) -> Kind {
     let alloc = Allocator::default();
     let Ok(e) = Parser::new(&alloc, text, SourceType::ts()).parse_expression() else {
         return Kind::Other;
@@ -49,13 +49,13 @@ pub(super) fn classify(text: &str) -> Kind {
     }
 }
 
-pub(super) fn is_ident(s: &str) -> bool {
+pub(crate) fn is_ident(s: &str) -> bool {
     let b = s.as_bytes();
     !b.is_empty() && js::is_ident_start(b[0]) && b.iter().all(|&c| js::is_ident_char(c))
 }
 
 /// `callee(args)` → callee span (without `?.`) and argument spans.
-pub(super) fn split_call(b: &[u8], s: usize, e: usize) -> Option<(Span, Vec<Span>)> {
+pub(crate) fn split_call(b: &[u8], s: usize, e: usize) -> Option<(Span, Vec<Span>)> {
     if e == 0 || b[e - 1] != b')' {
         return None;
     }

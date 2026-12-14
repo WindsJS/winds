@@ -39,3 +39,24 @@ export default function $$Counter($$props) {
 	;
 	return "<button>Clicked " + $.t(count.v) + " " + $.t(count.v === 1 ? "time" : "times") + "</button><p>Double: " + $.t(double.v) + ", untracked: " + $.t(untrack(() => count.v)) + "</p>";
 }
+/* types */
+import { untrack } from 'windsjs';
+type $$S = { count: typeof count; };
+type $$Props = { children?: $$Snippet; };
+declare const $$default: (props: $$Props) => Node;
+export default $$default;
+let   count = 0
+let     double = count * 2
+
+;()=>  {
+  const id = setInterval(() => count++, 1000)
+  return () => clearInterval(id)
+}
+;
+function $$markup({ count }: $$S) {
+$$on<'click', $$El<'button'>>((event) => { count++; });
+(count);
+(count === 1 ? 'time' : 'times');
+(double);
+(untrack(() => count));
+}

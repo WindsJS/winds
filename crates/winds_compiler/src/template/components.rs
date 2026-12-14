@@ -8,7 +8,7 @@ use super::events::is_event;
 use super::expr::{Kind, classify, is_ident};
 use super::tree::Ns;
 
-pub(super) fn is_component(name: &str) -> bool {
+pub(crate) fn is_component(name: &str) -> bool {
     name.as_bytes()[0].is_ascii_uppercase() || name.contains('.')
 }
 

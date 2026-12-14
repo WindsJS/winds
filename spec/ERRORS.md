@@ -24,6 +24,18 @@ The compiler produced code that it cannot read back, or the formatter produced a
 
 Please report it with the file that caused it.
 
+## W0003: Type error
+
+TypeScript found a type error in the file: a value of the wrong type, a property that does not exist, or a handler, `bind` or prop that does not fit where it is used. The message comes from `tsc`, with its own code at the end, and points at the place in the `.winds` file.
+
+`winds check` runs TypeScript on each `.winds` file under `src/` with the project's `.ts` files, following the project's `tsconfig.json` when there is one. It checks:
+
+- event handlers against the element's event, so `onclick={(e) => e.key}` is an error because a click has no `key`;
+- `bind` against the value the element writes, so a `number` state bound to a text input is an error;
+- the props and snippets passed to a component against the `prop`s it declares.
+
+Fix the type at that place, or declare the value with the type it really has.
+
 ## W0101: `prop` inside a function or block
 
 Props belong to the component, so `prop` is only allowed at the top level of the logic. `state`, `derived` and `effect` also work inside functions.

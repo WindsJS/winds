@@ -48,3 +48,27 @@ export default function $$Page($$props) {
 	let post = $.prop($$props, "post");
 	return "<article><h1>" + $.t(post.v.title) + "</h1><p" + $.cls({ here: route.path === `/posts/${slug.v}` }) + ">" + $.t(route.query.get("ref")) + "</p><button>Home</button></article>";
 }
+/* types */
+import { navigate } from 'windsjs';
+import { route } from 'windsjs';
+type $$S = { slug: typeof slug; post: typeof post; };
+type $$Props = { slug: typeof slug; post: typeof post; children?: $$Snippet; };
+declare const $$default: (props: $$Props) => Node;
+export default $$default;
+import type { Post } from '~/lib/posts'
+
+export async function load({ params, fetch }: $$Load) {
+  const res = await fetch(`/api/posts/${params.slug}`)
+  if (!res.ok) throw { status: res.status, message: 'No such post' }
+  return { post: (await res.json()) as Post }
+}
+
+declare let  slug: string
+declare let  post: Post
+;
+function $$markup({ slug, post }: $$S) {
+(post.title);
+({ here: route.path === `/posts/${slug}` });
+(route.query.get('ref'));
+$$on<'click', $$El<'button'>>((event) => { navigate('/'); });
+}
