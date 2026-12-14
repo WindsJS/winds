@@ -1,0 +1,19 @@
+{
+  "name": "js-framework-benchmark-winds",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Winds keyed entry for js-framework-benchmark",
+  "js-framework-benchmark": {
+    "frameworkVersionFromPackage": "windsjs",
+    "frameworkHomeURL": "https://github.com/mysbryce/winds",
+    "language": "TypeScript",
+    "repoURL": "https://github.com/mysbryce/winds"
+  },
+  "scripts": {
+    "build-prod": "winds build"
+  },
+  "dependencies": {
+    "windsjs": "workspace:*"
+  }
+}

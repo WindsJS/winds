@@ -51,6 +51,7 @@ bun run dev
 | `packages/windsjs` | Runtime, Vite plugin and the `winds` CLI (npm name `windsjs`) |
 | `examples/` | `counter`, `todomvc` and `blog` |
 | `bench/size` | The counter and TodoMVC in Svelte, Solid and Vue Vapor, to compare sizes |
+| `bench/jfb` | A [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) keyed entry, and a script that times it against vanilla JS |
 | `bench/ai-eval` | The AI eval: 20 tasks a model answers with `llms.txt` as its only guide, graded by `winds check` |
 | `e2e/` | Browser tests: Playwright on headless Chromium and on [obscura](https://github.com/h4ckf0r0day/obscura) |
 | `spec/SPEC.md` | The language |
@@ -60,14 +61,35 @@ Run every check with `bun run verify`, after installing the test browsers once w
 
 ## Benchmarks
 
+### Size
+
 The same counter and TodoMVC in each framework, built for production with Vite 8, December 2026. The table counts JavaScript only, gzipped: each framework puts its CSS in a separate file.
 
 | JS, gzip | Winds | Svelte 5.61.0 | Solid 2.0.5 | Vue Vapor 3.6.0-rc.19 |
 |---|---:|---:|---:|---:|
 | counter | 2.78 kB | 11.81 kB | 11.80 kB | 17.74 kB |
-| todomvc | 5.51 kB | 18.86 kB | 23.34 kB | 25.52 kB |
+| todomvc | 5.75 kB | 18.86 kB | 23.34 kB | 25.52 kB |
 
 Run it with `bun install && node run.js` in `bench/size`. CI writes the table to the summary of each run.
+
+### Speed
+
+The js-framework-benchmark keyed entry in `bench/jfb/winds`, timed against the benchmark's vanilla JS entry the way the benchmark's own runner times it: a Chromium trace from the click to the next frame, with its warmups and CPU throttling. Median of 10 runs on headless Chromium, December 2026; lower is better. The numbers come from `bench/jfb/run.js`, not from the benchmark's official results.
+
+| ms | vanilla JS | Winds | Winds / vanilla JS |
+|---|---:|---:|---:|
+| create rows | 37.2 | 42.7 | 1.15 |
+| replace all rows | 40.4 | 45.9 | 1.14 |
+| partial update | 28.9 | 31.7 | 1.10 |
+| select row | 11.7 | 13.1 | 1.12 |
+| swap rows | 32.9 | 35.6 | 1.08 |
+| remove row | 24.9 | 27.7 | 1.12 |
+| create many rows | 416.9 | 450.9 | 1.08 |
+| append rows to large table | 44.7 | 49.4 | 1.10 |
+| clear rows | 19.6 | 24.8 | 1.27 |
+| geometric mean | | | 1.13 |
+
+The goal is to be within 10% of vanilla JS. Run it with `node bench/jfb/run.js`, after `bun run e2e:install`.
 
 ## Roadmap
 
@@ -83,7 +105,8 @@ Run it with `bun install && node run.js` in `bench/size`. CI writes the table to
 - [x] `winds new` (with Tailwind CSS v4), `winds make component | store | page` and `winds mcp`, an MCP server for AI agents
 - [x] An AI evaluation suite: `bun run eval`
 - [x] Size and compile-time benchmarks
-- [ ] Editor extension and a js-framework-benchmark entry
+- [x] A js-framework-benchmark entry
+- [ ] Editor extension
 
 ## License
 

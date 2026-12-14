@@ -1,0 +1,74 @@
+type Row = { id: number; label: string }
+
+const adjectives = ['pretty', 'large', 'big', 'small', 'tall', 'short', 'long', 'handsome', 'plain', 'quaint', 'clean', 'elegant', 'easy', 'angry', 'crazy', 'helpful', 'mushy', 'odd', 'unsightly', 'adorable', 'important', 'inexpensive', 'cheap', 'expensive', 'fancy']
+const colours = ['red', 'yellow', 'blue', 'green', 'pink', 'brown', 'purple', 'brown', 'white', 'black', 'orange']
+const nouns = ['table', 'chair', 'house', 'bbq', 'desk', 'car', 'pony', 'cookie', 'sandwich', 'burger', 'pizza', 'mouse', 'keyboard']
+const pick = (words: string[]) => words[Math.round(Math.random() * 1000) % words.length]
+let nextId = 1
+
+function build(count: number): Row[] {
+  const data = new Array(count)
+  for (let i = 0; i < count; i++) data[i] = { id: nextId++, label: `${pick(adjectives)} ${pick(colours)} ${pick(nouns)}` }
+  return data
+}
+
+state rows: Row[] = []
+state selected = 0
+
+function run(count: number) {
+  rows = build(count)
+  selected = 0
+}
+
+function update() {
+  for (let i = 0; i < rows.length; i += 10) rows[i].label += ' !!!'
+}
+
+function swap() {
+  if (rows.length > 998) [rows[1], rows[998]] = [rows[998], rows[1]]
+}
+
+function remove(id: number) {
+  rows.splice(rows.findIndex((row) => row.id === id), 1)
+}
+
+<div class="jumbotron">
+  <div class="row">
+    <div class="col-md-6"><h1>Winds-"keyed"</h1></div>
+    <div class="col-md-6">
+      <div class="row">
+        <div class="col-sm-6 smallpad">
+          <button type="button" class="btn btn-primary btn-block" id="run" onclick={run(1000)}>Create 1,000 rows</button>
+        </div>
+        <div class="col-sm-6 smallpad">
+          <button type="button" class="btn btn-primary btn-block" id="runlots" onclick={run(10000)}>Create 10,000 rows</button>
+        </div>
+        <div class="col-sm-6 smallpad">
+          <button type="button" class="btn btn-primary btn-block" id="add" onclick={rows.push(...build(1000))}>Append 1,000 rows</button>
+        </div>
+        <div class="col-sm-6 smallpad">
+          <button type="button" class="btn btn-primary btn-block" id="update" onclick={update()}>Update every 10th row</button>
+        </div>
+        <div class="col-sm-6 smallpad">
+          <button type="button" class="btn btn-primary btn-block" id="clear" onclick={run(0)}>Clear</button>
+        </div>
+        <div class="col-sm-6 smallpad">
+          <button type="button" class="btn btn-primary btn-block" id="swaprows" onclick={swap()}>Swap Rows</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<table class="table table-hover table-striped test-data">
+  <tbody>
+    @for (row of rows; key row.id) {
+      <tr class={selected === row.id ? 'danger' : ''}>
+        <td class="col-md-1">{row.id}</td>
+        <td class="col-md-4"><a onclick={selected = row.id}>{row.label}</a></td>
+        <td class="col-md-1"><a onclick={remove(row.id)}><span class="glyphicon glyphicon-remove" aria-hidden="true"></span></a></td>
+        <td class="col-md-6"></td>
+      </tr>
+    }
+  </tbody>
+</table>
+<span class="preloadicon glyphicon glyphicon-remove" aria-hidden="true"></span>

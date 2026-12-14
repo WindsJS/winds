@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "workspaces": ["packages/*", "examples/*"],
+  "workspaces": ["packages/*", "examples/*", "bench/jfb/winds"],
   "scripts": {
     "build:native": "node scripts/build-native.js",
     "test": "cargo test --workspace && bun run build:native && bun test",
