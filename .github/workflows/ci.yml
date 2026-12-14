@@ -1,6 +1,6 @@
 # Runs `bun run verify`, which includes the size budget, on the self-hosted Windows runner.
-# The job installs Bun and Node. The runner needs Rust (rustup, with rustfmt and clippy) and the
-# MSVC build tools, visible to the account the runner service runs as.
+# The job installs Node, Bun and Rust itself; the runner needs only the MSVC build tools (the
+# "Desktop development with C++" workload), which Rust links with.
 name: CI
 on:
   push:
@@ -14,12 +14,25 @@ jobs:
     runs-on: [self-hosted, windows]
     steps:
       - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
       - uses: actions/setup-node@v5
         with:
           node-version: lts/*
+      # Not oven-sh/setup-bun: it links bunx with a symlink, which the runner's service account may not create.
+      - name: Install Bun and Rust
+        run: |
+          $bun = "$env:RUNNER_TOOL_CACHE\bun\1.4.5"
+          if (-not (Test-Path "$bun\bun.exe")) {
+            New-Item -ItemType Directory -Force $bun | Out-Null
+            & "$env:SystemRoot\System32\curl.exe" -fsSL -o "$env:RUNNER_TEMP\bun.zip" https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-x64.zip
+            & "$env:SystemRoot\System32\tar.exe" -xf "$env:RUNNER_TEMP\bun.zip" -C $bun --strip-components 1
+          }
+          $cargo = "$env:USERPROFILE\.cargo\bin"
+          if ($env:CARGO_HOME) { $cargo = "$env:CARGO_HOME\bin" }
+          if (-not (Test-Path "$cargo\rustup.exe")) {
+            & "$env:SystemRoot\System32\curl.exe" -fsSL -o "$env:RUNNER_TEMP\rustup-init.exe" https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe
+            & "$env:RUNNER_TEMP\rustup-init.exe" -y --no-modify-path --profile minimal -c rustfmt -c clippy
+          }
+          Add-Content $env:GITHUB_PATH $bun, $cargo
       - run: bun install --frozen-lockfile
       - run: bun run e2e:install
       - run: bun run verify
