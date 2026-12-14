@@ -1,0 +1,34 @@
+---
+source: crates/winds_compiler/tests/compile.rs
+expression: snap
+---
+import { navigate } from "windsjs";
+import { route } from "windsjs";
+export async function load({ params, fetch }) {
+	const res = await fetch(`/api/posts/${params.slug}`);
+	if (!res.ok) throw {
+		status: res.status,
+		message: "No such post"
+	};
+	return { post: await res.json() };
+}
+import * as $ from "windsjs/internal";
+const $$t1 = $.template("<article><h1> </h1><p> </p><button>Home</button></article>", 1);
+export default function $$Page($$props) {
+	let slug = $.prop($$props, "slug");
+	let post = $.prop($$props, "post");
+	const $$r2 = $$t1();
+	const $$n3 = $$r2.firstChild;
+	const $$n4 = $$n3.firstChild;
+	const $$n5 = $$n3.nextSibling;
+	const $$n6 = $$n5.firstChild;
+	const $$n7 = $$n5.nextSibling;
+	$.text($$n4, () => post.v.title);
+	$.cls($$n5, () => ({ here: route.path === `/posts/${slug.v}` }));
+	$.text($$n6, () => route.query.get("ref"));
+	$$n7.$$click = (event) => {
+		navigate("/");
+	};
+	return $$r2;
+}
+$.delegate(["click"]);

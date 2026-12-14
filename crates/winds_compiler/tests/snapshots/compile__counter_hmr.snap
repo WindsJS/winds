@@ -5,7 +5,7 @@ expression: out.js
 import { untrack } from "windsjs";
 import * as $ from "windsjs/internal";
 const $$t1 = $.template("<button> </button><p> </p>");
-export default function counter($$props) {
+export default function $$Counter($$props) {
 	let count = $.state(0, "count");
 	let double = $.derived(() => count.v * 2);
 	$.user_effect(() => {
@@ -27,6 +27,6 @@ export default function counter($$props) {
 }
 $.delegate(["click"]);
 if (import.meta.hot) {
-	counter = $.hmr("src/components/counter.winds", counter);
+	$$Counter = $.hmr("src/components/counter.winds", $$Counter);
 	import.meta.hot.accept();
 }

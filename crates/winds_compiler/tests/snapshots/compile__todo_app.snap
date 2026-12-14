@@ -6,7 +6,7 @@ import TodoItem from "/src/components/TodoItem.winds";
 import * as $ from "windsjs/internal";
 const $$t1 = $.template("<h1 class=\"w-16uthxu\"> </h1><form class=\"w-16uthxu\"><input placeholder=\"What next?\" class=\"w-16uthxu\"><button class=\"w-16uthxu\">Add</button></form><!>");
 const $$t9 = $.template("<p class=\"muted w-16uthxu\">Nothing yet</p>", 1);
-export default function todo_app($$props) {
+export default function $$Todo_app($$props) {
 	// src/components/TodoApp.winds
 	let title = $.prop($$props, "title", "Todos");
 	let onsave = $.prop($$props, "onsave");

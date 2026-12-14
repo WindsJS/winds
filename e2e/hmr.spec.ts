@@ -53,10 +53,10 @@ test('an edit re-renders the component in place, and a style edit only swaps the
   await expect(page.getByText('Double: 4')).toBeVisible()
   expect(await marked(page)).toBe(1)
 
-  // The counter lives inside App: re-rendering App would reset it.
+  // The counter lives inside the layout: re-rendering the layout would reset it.
   const main = page.getByRole('main')
   await main.evaluate((m) => Object.assign(m, { marker: 1 }))
-  edit('src/App.winds', 'max-width: 32rem;', 'max-width: 300px;')
+  edit('src/pages/_layout.winds', 'max-width: 32rem;', 'max-width: 300px;')
   await expect(main).toHaveCSS('max-width', '300px')
   expect(await main.evaluate((m: any) => m.marker)).toBe(1)
   await expect(button).toHaveText('Pressed 2 times')
@@ -72,4 +72,14 @@ test('a store edit runs its new code and keeps its state', async ({ page }) => {
   await expect(page.getByRole('heading')).toHaveText('Hi AI')
   await expect(page.getByLabel('Name')).toHaveValue('AI')
   expect(await marked(page)).toBe(1)
+})
+
+test('a new page is served without a restart', async ({ page }) => {
+  await page.goto(server.resolvedUrls!.local[0])
+  writeFileSync(path.join(root, 'src/pages/contact.winds'), '<h1>Contact</h1>\n')
+  // The page appears once the watcher has seen the file.
+  await expect(async () => {
+    await page.goto(new URL('/contact', server.resolvedUrls!.local[0]).href)
+    await expect(page.getByRole('heading')).toHaveText('Contact', { timeout: 1000 })
+  }).toPass()
 })

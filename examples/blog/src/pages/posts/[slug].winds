@@ -1,0 +1,17 @@
+import { type Post, posts } from '~/lib/posts'
+
+export async function load({ params }) {
+  const post = posts.find((p) => p.slug === params.slug)
+  if (!post) throw { status: 404, message: `No post named ${params.slug}` }
+  return { post }
+}
+
+prop post: Post
+
+<article>
+  <h1>{post.title}</h1>
+  <p class="date">{post.date}</p>
+  <p>{post.body}</p>
+  <button onclick={likes.like(post.slug)}>Like ({likes.counts[post.slug] ?? 0})</button>
+</article>
+<a href="/">All posts</a>

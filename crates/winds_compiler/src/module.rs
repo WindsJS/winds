@@ -110,12 +110,16 @@ impl Module {
     }
 }
 
+/// A component keeps its file's name, so it can render itself. Any other file, such as a page, gets a name
+/// user code cannot see, so `cart.winds` never hides the `cart` store and `new.winds` is valid JS.
 fn component_name(filename: &str) -> String {
-    let stem = Path::new(filename).file_stem().and_then(|s| s.to_str()).unwrap_or("Component");
-    let mut name: String =
-        stem.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '$' { c } else { '_' }).collect();
-    if name.is_empty() || name.as_bytes()[0].is_ascii_digit() {
-        name.insert(0, '_');
+    let stem = Path::new(filename).file_stem().and_then(|s| s.to_str()).unwrap_or("");
+    let name: String = stem.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' }).collect();
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(c) if c.is_ascii_uppercase() => name,
+        // Generated names are `$$` and a lowercase letter, so an uppercase one never meets them.
+        Some(c) => format!("$${}{}", c.to_ascii_uppercase(), chars.as_str()),
+        None => "$$Component".to_string(),
     }
-    name
 }

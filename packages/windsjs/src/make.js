@@ -21,18 +21,30 @@ The Winds reference follows.
 
 `
 
-const APP = `<main>
-  <h1>{user.greeting}</h1>
-  <input bind={user.name} aria-label="Name" />
-  <Counter step={2} />
+const LAYOUT = `<nav>
+  <a href="/">Home</a>
+  <a href="/about">About</a>
+</nav>
+<main>
+  <slot />
 </main>
 
 <style>
+  nav,
   main {
-    margin: 4rem auto;
+    margin: 2rem auto;
     max-width: 32rem;
   }
 </style>
+`
+
+const HOME = `<h1>{user.greeting}</h1>
+<input bind={user.name} aria-label="Name" />
+<Counter step={2} />
+`
+
+const ABOUT = `<h1>About</h1>
+<p>{user.greeting} from another page: a store keeps its state from page to page.</p>
 `
 
 const COUNTER = `prop step = 1
@@ -61,27 +73,10 @@ export function project(dir) {
   }
   const files = {
     'package.json': JSON.stringify(manifest, null, 2) + '\n',
-    'index.html': `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${name}</title>
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
-</html>
-`,
-    'src/main.js': `import { mount } from 'windsjs'
-import './app.css'
-import App from './App.winds'
-
-mount(App, document.getElementById('app'))
-`,
     'src/app.css': 'body {\n  font-family: system-ui, sans-serif;\n}\n',
-    'src/App.winds': APP,
+    'src/pages/_layout.winds': LAYOUT,
+    'src/pages/index.winds': HOME,
+    'src/pages/about.winds': ABOUT,
     'src/components/Counter.winds': COUNTER,
     'src/stores/user.winds': USER,
     'AGENTS.md': AGENTS + docs(),

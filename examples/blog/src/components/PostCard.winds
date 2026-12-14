@@ -1,0 +1,23 @@
+import type { Post } from '~/lib/posts'
+
+prop post: Post
+
+<article>
+  <h2><a href="/posts/{post.slug}">{post.title}</a></h2>
+  <p>
+    {post.date}
+    @for (tag of post.tags) {
+      <a href="/?tag={tag}">#{tag}</a>
+    }
+  </p>
+</article>
+
+<style>
+  h2 {
+    margin-bottom: 0;
+  }
+  p {
+    margin-top: 0;
+    color: #555;
+  }
+</style>

@@ -17,7 +17,17 @@ A component under `src/pages/` whose file path is a URL route.
 _Avoid_: route component, screen
 
 **Layout**:
-A `_layout.winds` file that wraps the other pages of its folder.
+A `_layout.winds` file that wraps the pages of its folder and of the folders below it.
+
+**Error page**:
+A `_error.winds` file, shown when a page of its folder fails to load or a URL has no page.
+
+**Parameter**:
+A part of a page's path in brackets, such as `[id]`, that matches any URL segment and reaches the page as a prop.
+
+**Load function**:
+`export async function load` in a page. It runs before the page shows, and what it returns becomes the page's props.
+_Avoid_: loader, data function
 
 **Auto-import**:
 Using a component or store by its name, without an import statement.

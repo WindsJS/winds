@@ -46,7 +46,7 @@ test('todomvc: add, complete, filter, edit and clear todos, which survive a relo
   await expect(labels).toHaveText(['TWO'])
 })
 
-test('a project from winds new builds and runs', async ({ page }) => {
+test('a project from winds new builds and runs, with a page per file and a store shared by both', async ({ page }) => {
   await page.goto(process.env.E2E_NEW!)
   const heading = page.getByRole('heading')
   await expect(heading).toHaveText('Hello Winds')
@@ -55,4 +55,58 @@ test('a project from winds new builds and runs', async ({ page }) => {
   await page.getByRole('button').click()
   await expect(page.getByRole('button')).toHaveText('Clicked 2 times')
   await expect(page.getByText('Double: 4')).toBeVisible()
+
+  await page.getByRole('link', { name: 'About' }).click()
+  await expect(heading).toHaveText('About')
+  await expect(page.getByText('Hello AI from another page')).toBeVisible()
+  expect(new URL(page.url()).pathname).toBe('/about')
+  await page.goBack()
+  await expect(heading).toHaveText('Hello AI')
+
+  await page.goto(new URL('/missing', process.env.E2E_NEW!).href)
+  await expect(heading).toHaveText('404 Not found')
+})
+
+test('blog: links, params, load(), a lasting layout, the back button and error pages', async ({ page }) => {
+  const base = process.env.E2E_BLOG!
+  await page.goto(base)
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(heading).toHaveText('Posts')
+  await expect(page.locator('article')).toHaveCount(3)
+  // A full load would lose this mark, and a new layout would lose the one on the header.
+  await page.evaluate(() => Object.assign(window, { marker: 1 }))
+  await page.locator('header').evaluate((h) => Object.assign(h, { marker: 1 }))
+
+  await page.getByRole('link', { name: '#guide' }).first().click()
+  await expect(page.getByText('Tagged guide.')).toBeVisible()
+  await expect(page.locator('article')).toHaveCount(2)
+
+  await page.getByRole('link', { name: 'Pages are files' }).click()
+  await expect(heading).toHaveText('Pages are files')
+  expect(new URL(page.url()).pathname).toBe('/posts/pages-are-files')
+  await page.getByRole('button', { name: 'Like (0)' }).click()
+  await expect(page.getByRole('button', { name: 'Like (1)' })).toBeVisible()
+
+  const about = page.getByRole('link', { name: 'About' })
+  await about.click()
+  await expect(heading).toHaveText('About')
+  await expect(about).toHaveClass(/active/)
+  await page.getByRole('button', { name: 'Read the first post' }).click()
+  await expect(heading).toHaveText('Hello, Winds')
+
+  await page.goBack()
+  await expect(heading).toHaveText('About')
+  await page.goBack()
+  await expect(heading).toHaveText('Pages are files')
+  await expect(page.getByRole('button', { name: 'Like (1)' })).toBeVisible()
+  expect(await page.evaluate(() => (window as any).marker)).toBe(1)
+  expect(await page.locator('header').evaluate((h: any) => h.marker)).toBe(1)
+
+  await page.goto(new URL('/posts/nope', base).href)
+  await expect(heading).toHaveText('Page not found')
+  await expect(page.getByText('No post named nope')).toBeVisible()
+  await page.getByRole('link', { name: 'Back to the posts' }).click()
+  await expect(heading).toHaveText('Posts')
+  await page.goto(new URL('/no/such/page', base).href)
+  await expect(page.getByText('Not found', { exact: true })).toBeVisible()
 })

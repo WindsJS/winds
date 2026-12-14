@@ -17,7 +17,7 @@ const $$t28 = $.template("<p class=\"w-1x6nvhh\">Loading…</p>", 1);
 const $$t30 = $.template("<pre class=\"w-1x6nvhh\"> </pre>", 1);
 const $$t33 = $.template("<p class=\"w-1x6nvhh\"> </p>", 1);
 const $$t36 = $.template("<span class=\"w-1x6nvhh\"> </span>", 1);
-export default function features($$props) {
+export default function $$Features($$props) {
 	let user = $.prop($$props, "user");
 	let onclose = $.prop($$props, "onclose");
 	let rest = $.rest($$props, ["user", "onclose"]);

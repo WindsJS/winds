@@ -1,0 +1,5 @@
+state counts: Record<string, number> = {}
+
+function like(slug: string) {
+  counts[slug] = (counts[slug] ?? 0) + 1
+}

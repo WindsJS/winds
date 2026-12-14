@@ -1,11 +1,26 @@
 // Vite plugin: compiles .winds files, serves their scoped CSS, auto-imports src/components/** and
-// src/stores/**, and hot-updates components in place on the dev server.
-import { readFileSync } from 'node:fs'
+// src/stores/**, routes src/pages/**, and hot-updates components in place on the dev server.
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { compile } from './native.js'
 import { findImports, norm } from './project.js'
+import { entry } from './routes.js'
 
 const STYLE = '?winds&type=style&lang.css'
+const ENTRY = '/@winds/entry.js'
+/** The page a project with src/pages and no index.html is served in. */
+const SHELL = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="${ENTRY}"></script>
+  </body>
+</html>
+`
 
 /** @returns {import('vite').Plugin} */
 export default function winds() {
@@ -17,10 +32,13 @@ export default function winds() {
   /** File → JS of its last compile, to tell a style-only edit apart. */
   const scripts = new Map()
   let hmr = false
+  let html = ''
 
   const scan = () => {
     imports = findImports(root)
   }
+  /** The generated page stands in for index.html. */
+  const shell = () => !existsSync(html) && existsSync(path.join(root, 'src/pages'))
 
   const run = (code, file, hot = false) => compile(code, norm(path.relative(root, file)), imports, hot)
 
@@ -30,24 +48,41 @@ export default function winds() {
     config: (config) => ({
       resolve: { alias: [{ find: /^~\//, replacement: path.resolve(config.root ?? '', 'src') + '/' }] },
       // Runtime imports appear only in compiled .winds output, which the dependency scanner does not read.
-      optimizeDeps: { include: ['windsjs', 'windsjs/internal'] },
+      optimizeDeps: { include: ['windsjs', 'windsjs/internal', 'windsjs/router'] },
     }),
     configResolved(config) {
       root = config.root
+      html = path.resolve(root, 'index.html')
       hmr = config.command === 'serve' && config.server.hmr !== false
       scan()
     },
     configureServer(server) {
-      const dirs = ['/src/components/', '/src/stores/'].map((d) => norm(root) + d)
+      const dirs = ['/src/components/', '/src/stores/', '/src/pages/'].map((d) => norm(root) + d)
+      const css = norm(root) + '/src/app.css'
+      // A new or deleted file changes the auto-imports or the routes, which every module may depend on.
       const changed = (file) => {
-        if (!file.endsWith('.winds') || !dirs.some((d) => norm(file).startsWith(d))) return
+        const f = norm(file)
+        if (f !== css && !(f.endsWith('.winds') && dirs.some((d) => f.startsWith(d)))) return
         scan()
         server.moduleGraph.invalidateAll()
         server.ws.send({ type: 'full-reload' })
       }
       server.watcher.on('add', changed).on('unlink', changed)
+      // After Vite's own middleware, which serves index.html when there is one.
+      return () =>
+        server.middlewares.use(async (req, res, next) => {
+          if (!req.url?.split('?')[0].endsWith('.html') || !shell()) return next()
+          res.setHeader('Content-Type', 'text/html')
+          res.end(await server.transformIndexHtml(req.originalUrl ?? req.url, SHELL))
+        })
+    },
+    resolveId(id) {
+      if (id === ENTRY) return '\0' + ENTRY
+      if (id.endsWith('index.html') && path.resolve(id) === html && shell()) return html
     },
     load(id) {
+      if (id === '\0' + ENTRY) return entry(root)
+      if (id === html && shell()) return SHELL
       if (!id.endsWith(STYLE)) return
       const file = id.slice(0, -STYLE.length)
       if (!styles.has(file)) styles.set(file, run(readFileSync(file, 'utf8'), file).css ?? '')

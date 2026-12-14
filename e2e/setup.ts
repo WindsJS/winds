@@ -26,7 +26,12 @@ export default async function setup() {
   link(app)
 
   const servers: PreviewServer[] = []
-  for (const [name, root] of Object.entries({ counter: at('examples/counter'), todomvc: at('examples/todomvc'), new: app })) {
+  for (const [name, root] of Object.entries({
+    counter: at('examples/counter'),
+    todomvc: at('examples/todomvc'),
+    blog: at('examples/blog'),
+    new: app,
+  })) {
     const outDir = path.join(out, 'dist', name)
     winds('build', root, '--outDir', outDir, '--emptyOutDir')
     const server = await preview({

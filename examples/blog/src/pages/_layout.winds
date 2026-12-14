@@ -1,0 +1,29 @@
+<header>
+  <a href="/" class="brand">Winds Blog</a>
+  <nav>
+    <a href="/" class={{ active: route.path === '/' }}>Posts</a>
+    <a href="/about" class={{ active: route.path === '/about' }}>About</a>
+  </nav>
+</header>
+<main>
+  <slot />
+</main>
+
+<style>
+  header,
+  main {
+    margin: 0 auto;
+    max-width: 40rem;
+    padding: 1rem;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+  }
+  .brand {
+    font-weight: bold;
+  }
+  .active {
+    text-decoration: none;
+  }
+</style>

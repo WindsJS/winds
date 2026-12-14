@@ -156,51 +156,57 @@ function add(item: Item) { items.push(item) }
 
 - Everything at a store's top level is public. Markup that reads a store's `state` or `derived` updates when it changes.
 - Only a `state` can be set from outside: `cart.items = []`. Other names are read-only.
-- A store has one instance, created when a file first uses it. Its `effect`s run once its top level has run, and keep running.
+- A store has one instance, created when a file first uses it, so its state lasts from page to page. Its `effect`s run once its top level has run, and keep running.
 - A store has no props (W0318). A named export, such as `export const LIMIT = 10`, is also a module export.
 - Planned with SSR: on the server, each request gets its own instance, so data never leaks between users.
 
-## 6. Pages and routing (Phase 3)
+## 6. Pages and routing
+
+A `.winds` file in `src/pages/` is a page, and its path is its URL:
 
 ```
 src/pages/index.winds           → /
-src/pages/users/[id].winds      → /users/:id   (receives prop id)
-src/pages/docs/[...path].winds  → /docs/*
-src/pages/_layout.winds         → wraps the pages of its folder; renders <slot />
-src/pages/_error.winds          → not found and errors
+src/pages/about.winds           → /about
+src/pages/users/[id].winds      → /users/:id   (prop id)
+src/pages/docs/[...path].winds  → /docs/*      (prop path: the rest, such as a/b)
+src/pages/_layout.winds         → wraps the pages of its folder and below; renders <slot />
+src/pages/_error.winds          → errors and unknown URLs, for its folder and below
 ```
 
-- `export async function load({ params, fetch })` returns props for the page. It runs on the server for the first request and in the browser on later navigation.
-- `<head>` in a page sets the title and meta tags.
-- `<a href="/internal">` links navigate without a reload.
-- Built-ins, imported automatically: `navigate(url)`, `route` (`.path`, `.params`, `.query`), `untrack`.
-
-Until Phase 3 lands, the project has its own `index.html`, whose script mounts the root component with `mount(App, document.getElementById('app'))` from `windsjs`.
+- A static name matches before a parameter, and a parameter before `[...rest]`. Two files for one URL get a warning, and the first by name is used.
+- A page receives each parameter, decoded, as a prop of the same name.
+- `export async function load({ params, url, fetch })` runs before the page shows. The object it returns is passed to the page as props, next to the parameters. It runs in the browser; with SSR it will run on the server for the first request.
+- An error thrown in `load()` shows the nearest `_error.winds`, with the props `status` (the error's `status`, else 500) and `message`. Throw `{ status: 404, message: 'No such post' }` for a missing item. A URL with no page shows it with status 404. Without an `_error.winds`, a heading shows the status and the message.
+- Layouts nest from the outermost folder in. A layout stays on the screen, with its state, while the pages inside it change. The page is created again on each navigation.
+- A click on an `<a href>` to a page of the app shows that page without a reload. The browser handles links with `target`, `download` or `rel="external"`, links to other sites, and clicks with a modifier key. A link to a URL with no page loads it in full.
+- Built-ins, used without an import: `navigate(url, { replace })` shows a page from code. `route.path`, `route.params` and `route.query` (a `URLSearchParams`) describe the URL on the screen, and markup that reads them updates on navigation.
+- Back and forward show the page of the URL and restore its scroll position. A new page starts at the top, or at the element its `#hash` names.
+- The dev server and the build write the HTML page and the entry script, which also loads `src/app.css`. A project with its own `index.html` uses that instead: `<script type="module" src="/@winds/entry.js"></script>` starts the router, and a project without pages mounts its root component with `mount(App, document.getElementById('app'))` from `windsjs`.
+- Planned with SSR: `<head>` in a page for the title and meta tags, `load()` on the server, and static export.
 
 ## 7. Styles
 
 - `<style>` is scoped: selectors only match elements of this component. `:global(.x)` matches anywhere.
-- Global CSS lives in `src/app.css`, which the entry script imports until Phase 3 loads it automatically. `winds new` writes it as plain CSS; a Tailwind template is planned.
+- Global CSS lives in `src/app.css`. With pages, the generated entry loads it; a project with its own entry script imports it there. `winds new` writes it as plain CSS; a Tailwind template is planned.
 
 ## 8. Project layout
 
 ```
-src/pages/        routes (Phase 3)
+src/pages/        pages: the file path is the URL
 src/components/   components, auto-imported by file name
 src/stores/       stores, auto-imported by file name
 src/lib/          plain TypeScript, imported as ~/lib/…
 src/app.css       global CSS
 public/           static files
-index.html        page shell, until Phase 3 generates it
 AGENTS.md         instructions for AI agents
 ```
 
-No config file is needed: without a `vite.config`, the `winds` CLI runs Vite with the Winds plugin.
+No config file is needed: without a `vite.config`, the `winds` CLI runs Vite with the Winds plugin. With `src/pages/`, no `index.html` is needed either.
 
 ## 9. Tooling
 
 - `winds dev [root]`, `winds build [root]`, `winds preview [root]`: Vite 8 with the Winds plugin. They take Vite's `--port`, `--host`, `--open`, `--strictPort`, `--base`, `--mode`, `--outDir`, `--emptyOutDir` and `--sourcemap`.
-- `winds dev` updates an edited component in place, without a reload. Each mounted instance re-renders and keeps the values of its `state` by name; a renamed `state` starts from its new initial value. The components inside it are created again, so their state starts over. An edit to `<style>` alone swaps the CSS and leaves the DOM as it is. An edited store keeps the values of its `state`s by name, stops the effects of its old version, and re-renders the components that use it.
+- `winds dev` updates an edited component in place, without a reload. Each mounted instance re-renders and keeps the values of its `state` by name; a renamed `state` starts from its new initial value. The components inside it are created again, so their state starts over. An edit to `<style>` alone swaps the CSS and leaves the DOM as it is. An edited store keeps the values of its `state`s by name, stops the effects of its old version, and re-renders the components that use it. A new or deleted page, component or store, or `src/app.css`, reloads the page.
 - The compiled JS has a source map to the `.winds` file, so the browser's debugger and stack traces show the source. `winds build --sourcemap` writes the maps of a build.
 - `winds check [paths]` checks every `.winds` file under the paths (default: the current folder): syntax, compiler checks, lint rules and formatting. It lists each problem as `file:line:column code message` with its help line, and exits with 1 when there are problems. `--json` prints an array of `{ file, line, column, code, message, help, fixable }` instead; lines and columns start at 1, and `fixable` is there only when it is true.
 - `winds check --fix` first rewrites what it can, formats the file, and writes the files it changed; then it lists the problems left. A fix that would overlap another waits for the next round, and a file gets at most 10 rounds.
@@ -208,7 +214,7 @@ No config file is needed: without a `vite.config`, the `winds` CLI runs Vite wit
 - `winds fmt [paths]` formats every `.winds` file under the paths in place. `--check` changes nothing and exits with 1 when a file is not formatted. A file with syntax errors is left as it is and its errors are listed. `--json` prints `{ changed, problems }`.
 - The format has no options: 2-space indent, 100 columns, single quotes and no semicolons in TypeScript. Logic, markup and `<style>` come in that order, a blank line apart. dprint formats the TypeScript and malva the CSS. In markup, the formatter changes only whitespace that renders the same, so a formatted file compiles to the same code; it keeps blank lines between nodes and breaks an element over lines when it is too long or the source broke it.
 - The lint rules (`W04xx`) find habits from React, Vue, Svelte and Angular, such as `className`, `onClick`, `v-if`, `{#each}`, hooks, runes and JSX in markup, and rewrite them into Winds. They also find missing accessibility basics: `alt` on images, text in buttons and links, labels on form fields, and keyboard access for click handlers. A `<script>` or `<template>` wrapper is unwrapped, so a Vue or Svelte component becomes a Winds file.
-- `winds new <folder>` writes a project: `package.json`, `index.html`, `src/main.js`, `src/app.css`, `src/App.winds`, a component, a store, `.gitignore`, and an `AGENTS.md` that holds `llms.txt` for AI agents.
+- `winds new <folder>` writes a project: `package.json`, `src/app.css`, a layout and two pages, a component, a store, `.gitignore`, and an `AGENTS.md` that holds `llms.txt` for AI agents.
 - `winds make component <Name>` adds `src/components/<Name>.winds`, and `winds make store <name>` adds `src/stores/<name>.winds`, to the project around the current folder. Neither replaces a file or reuses a name.
 - `winds mcp` serves the tools `docs`, `check`, `fmt`, `explain` and `make` to AI agents over MCP (stdio). They act only inside the folder it runs in.
 - `winds help` lists the commands; `winds --version` prints the version.

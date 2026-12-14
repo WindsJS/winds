@@ -149,6 +149,38 @@ prop item: Item
 - Everything at the top level is public. Only a `state` can be set from outside: `cart.items = []`.
 - The whole app shares one instance. A store has no props.
 
+## Pages
+
+A file in `src/pages/` is a page, and its path is its URL:
+
+```
+src/pages/index.winds           → /
+src/pages/posts/[slug].winds    → /posts/:slug  (prop slug)
+src/pages/docs/[...path].winds  → /docs/*       (prop path)
+src/pages/_layout.winds         → wraps the pages of its folder: renders <slot />
+src/pages/_error.winds          → props status and message, for errors and unknown URLs
+```
+
+```winds
+// src/pages/posts/[slug].winds
+import { type Post, posts } from '~/lib/posts'
+
+export async function load({ params }) {
+  const post = posts.find((p) => p.slug === params.slug)
+  if (!post) throw { status: 404, message: 'No such post' }
+  return { post }
+}
+
+prop post: Post
+
+<h1>{post.title}</h1>
+<a href="/">All posts</a>
+```
+
+- `load({ params, url, fetch })` runs before the page shows; the object it returns arrives as props.
+- `<a href="/path">` shows a page without a reload; `navigate('/path')` does it from code. `route.path`, `route.params` and `route.query` are the current URL. Use `navigate` and `route` without an import.
+- A layout stays on the screen, with its state, while its pages change.
+
 ## Styles
 
 `<style>` is scoped: its selectors match only this component's elements. `:global(.x)` matches anywhere.
@@ -168,20 +200,24 @@ prop item: Item
 | `{{ x }}` | `{x}` |
 | `<script>`, `<template>` wrappers | logic first, then markup |
 | `createContext`, `defineStore`, `writable()` | a store in `src/stores/` |
+| `<Link to>`, `<router-link>`, `routerLink` | `<a href="/path">` |
+| `useNavigate()`, `router.push()`, `goto()` | `navigate('/path')` |
+| `useParams()`, `$route.params` | a prop named after the parameter |
 
 ## Project
 
 ```
-index.html        page shell; its script runs mount(App, document.getElementById('app'))
+src/pages/        pages: the file path is the URL
 src/components/   components, used by file name
 src/stores/       stores, used by file name
 src/lib/          plain TypeScript, imported as ~/lib/…
+src/app.css       global CSS, on every page
 public/           static files
 ```
 
-`mount` comes from `windsjs`. `winds dev`, `winds build` and `winds preview` run Vite with the Winds plugin; a `vite.config` is optional.
+`winds dev`, `winds build` and `winds preview` run Vite with the Winds plugin, which writes the HTML page: no `index.html` or `vite.config` is needed.
 
-Planned, not built yet: file-based routing (`src/pages/`, `load()`, `<head>`), SSR and static export.
+Planned, not built yet: `<head>` in pages, SSR and static export.
 
 ## Errors
 

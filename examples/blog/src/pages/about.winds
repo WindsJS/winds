@@ -1,0 +1,3 @@
+<h1>About</h1>
+<p>This blog shows pages, a layout, an error page, load() and a store.</p>
+<button onclick={navigate('/posts/hello-winds')}>Read the first post</button>

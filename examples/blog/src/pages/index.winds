@@ -1,0 +1,12 @@
+import { posts } from '~/lib/posts'
+
+derived tag = route.query.get('tag')
+derived shown = posts.filter((p) => !tag || p.tags.includes(tag))
+
+<h1>Posts</h1>
+@if (tag) {
+  <p>Tagged {tag}. <a href="/">All posts</a></p>
+}
+@for (post of shown; key post.slug) {
+  <PostCard {post} />
+}

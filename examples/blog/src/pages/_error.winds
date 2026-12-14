@@ -1,0 +1,6 @@
+prop status: number
+prop message: string
+
+<h1>{status === 404 ? 'Page not found' : 'Something went wrong'}</h1>
+<p>{message}</p>
+<a href="/">Back to the posts</a>

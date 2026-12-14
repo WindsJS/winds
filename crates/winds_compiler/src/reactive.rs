@@ -18,7 +18,7 @@ use crate::sourcemap::Seg;
 use crate::template::Mark;
 
 /// Exports of the `windsjs` package that components may use without an import.
-const BUILTINS: [&str; 1] = ["untrack"];
+const BUILTINS: [&str; 3] = ["untrack", "navigate", "route"];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Sym {
