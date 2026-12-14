@@ -1,0 +1,18 @@
+# Runs `bun run verify`, which includes the size budget, on the self-hosted Windows runner.
+# The runner needs Rust with rustfmt and clippy, Bun and Node on its PATH.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    # A self-hosted runner runs whatever code a pull request brings, so pull requests from forks never reach it.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, windows]
+    steps:
+      - uses: actions/checkout@v5
+      - run: bun install --frozen-lockfile
+      - run: bun run e2e:install
+      - run: bun run verify
