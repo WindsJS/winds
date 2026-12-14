@@ -80,6 +80,8 @@ export default function winds() {
         }
       return {
         resolve: { alias: [{ find: /^~\//, replacement: path.join(dir, 'src') + '/' }] },
+        // Every browser with ES modules and `<link rel=modulepreload>` that Vite targets needs no polyfill for it.
+        build: { modulePreload: { polyfill: false } },
         // Runtime imports appear only in compiled .winds output, which the dependency scanner does not read.
         optimizeDeps: { include: ['windsjs', 'windsjs/internal', 'windsjs/router'] },
         // The runtime is TypeScript, which Node does not load from node_modules: the server build bundles it.
