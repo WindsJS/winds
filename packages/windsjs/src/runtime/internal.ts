@@ -1,5 +1,5 @@
 // Runtime for compiled Winds components. Not a public API: the compiler emits these calls.
-import { computed, effect, endBatch, setActiveSub, signal, startBatch } from 'alien-signals'
+import { computed, effect, endBatch, getActiveSub, setActiveSub, signal, startBatch } from 'alien-signals'
 
 export type Fn = () => void
 type Render = (() => Node | null) | null | undefined
@@ -77,6 +77,8 @@ const proxies = new WeakMap<object, object>()
 const deps = new WeakMap<object, Map<PropertyKey, Sig<number>>>()
 
 function track(t: object, k: PropertyKey) {
+  // A read outside any effect has no one to notify, so it needs no signal.
+  if (!getActiveSub()) return
   let m = deps.get(t)
   if (!m) deps.set(t, (m = new Map()))
   let s = m.get(k)
@@ -122,11 +124,9 @@ const handler: ProxyHandler<any> = {
     if (!had || !Object.is(old, v)) {
       startBatch()
       notify(t, k)
-      if (!had) notify(t, ITER)
-      if (Array.isArray(t) && t.length !== len) {
-        notify(t, 'length')
-        notify(t, ITER)
-      }
+      // An array's ITER also stands for its items: @for tracks the whole array with it.
+      if (!had || Array.isArray(t)) notify(t, ITER)
+      if (Array.isArray(t) && t.length !== len) notify(t, 'length')
       endBatch()
     }
     return ok
@@ -390,7 +390,12 @@ function set_class(el: Element, v: unknown, hash?: string) {
 
 /** `class={…}`: a string, an array, or an object of `name: condition`. */
 export function cls(el: Element, fn: () => unknown, hash?: string) {
-  render_effect(() => set_class(el, fn(), hash))
+  let prev: string | undefined
+  render_effect(() => {
+    const v = class_str(fn())
+    // Most re-runs in a list leave the class as it was: selecting one row re-runs every row.
+    if (v !== prev) set_class(el, (prev = v), hash)
+  })
 }
 
 const kebab = (k: string) => (k.startsWith('--') ? k : k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()))
@@ -692,8 +697,15 @@ export function each(
   let fallback: Range = null
   render_effect(() => {
     const value = list()
-    const arr: unknown[] = value == null ? [] : Array.from(value as ArrayLike<unknown>)
-    const keys = key ? arr.map(key) : arr
+    const t = value != null && (value as any)[RAW]
+    let arr: unknown[]
+    // A state array is tracked as one signal, and its keys are read untracked, instead of a signal per item.
+    if (Array.isArray(t)) {
+      track(t, ITER)
+      arr = t.slice()
+    } else arr = value == null ? [] : Array.from(value as ArrayLike<unknown>)
+    // An array may hold an object or its proxy: both are the same key.
+    const keys = arr.map(key ? (x, i) => raw(key(x, i)) : raw)
     untrack(() =>
       settle(() =>
         at(anchor, () => {
@@ -718,27 +730,46 @@ export function each(
 }
 
 function reconcile(anchor: Node, old: Item[], arr: unknown[], keys: unknown[], render: any): Item[] {
+  const parent = anchor.parentNode!
+  const next: Item[] = new Array(arr.length)
+  const reuse = (it: Item, i: number) => {
+    it.item.v = arr[i]
+    it.index.v = i
+    next[i] = it
+  }
+  // Items that keep their place at the start and at the end stay as they are; only the middle is matched.
+  let start = 0
+  let oldEnd = old.length
+  let end = arr.length
+  while (start < oldEnd && start < end && old[start].k === keys[start]) reuse(old[start], start++)
+  while (start < oldEnd && start < end && old[oldEnd - 1].k === keys[end - 1]) reuse(old[--oldEnd], --end)
   const pool = new Map<unknown, Item[]>()
-  old.forEach((it, i) => {
+  for (let i = start; i < oldEnd; i++) {
+    const it = old[i]
     it.o = i
     const q = pool.get(it.k)
     if (q) q.push(it)
     else pool.set(it.k, [it])
-  })
-  const next = arr.map((x, i): Item => {
+  }
+  for (let i = start; i < end; i++) {
     const it = pool.get(keys[i])?.shift()
-    if (!it) return { k: keys[i], item: new State(x), index: new State(i), r: null, o: -1 }
-    it.item.v = x
-    it.index.v = i
-    return it
-  })
-  for (const q of pool.values()) for (const it of q) remove(it.r)
-  const keep = lis(next.map((it) => it.o))
-  let before: Node = anchor
-  for (let i = next.length - 1; i >= 0; i--) {
+    if (it) reuse(it, i)
+    else next[i] = { k: keys[i], item: new State(arr[i]), index: new State(i), r: null, o: -1 }
+  }
+  const gone = [...pool.values()].flat()
+  const first = gone.length === old.length && old[0]?.r?.first
+  if (first && parent.firstChild === first && parent.lastChild === anchor) {
+    // Every item goes and the list fills its parent: clearing the parent at once is much faster.
+    for (const it of gone) it.r?.dispose()
+    parent.textContent = ''
+    parent.appendChild(anchor)
+  } else for (const it of gone) remove(it.r)
+  let before: Node = next.slice(end).find((it) => it.r?.first)?.r!.first ?? anchor
+  const keep = lis(next.slice(start, end).map((it) => it.o))
+  for (let i = end - 1; i >= start; i--) {
     const it = next[i]
-    if (it.o < 0) it.r = render && insert(anchor.parentNode!, before, () => render(it.item, it.index))
-    else if (!keep.has(i)) move(it.r, before)
+    if (it.o < 0) it.r = render && insert(parent, before, () => render(it.item, it.index))
+    else if (!keep.has(i - start)) move(it.r, before)
     if (it.r?.first) before = it.r.first
   }
   return next

@@ -92,6 +92,59 @@ prop items: { id: number; name: string }[]
   expect(texts()).toEqual(['none'])
 })
 
+test('keyed @for keeps the nodes around a change and clears without touching its siblings', async () => {
+  const Rows = await load({
+    Rows: `
+prop items: { id: number; name: string }[]
+<ul>
+  <li>head</li>
+  @for (item of items; key item.id) { <li>{item.name}</li> }
+</ul>`,
+  })
+  const items = state([1, 2, 3, 4, 5].map((id) => ({ id, name: `${id}` })))
+  mount(Rows, target, {
+    get items() {
+      return items.v
+    },
+  })
+  const texts = () => $$('li').map((li) => li.textContent)
+  const rows = () => $$('li').slice(1)
+  const [n1, n2, n3, n4, n5] = rows()
+  items.v[2] = { id: 9, name: '9' }
+  expect(texts()).toEqual(['head', '1', '2', '9', '4', '5'])
+  const n9 = rows()[2]
+  expect(n9).not.toBe(n3)
+  for (const [i, li] of [n1, n2, n9, n4, n5].entries()) expect(rows()[i]).toBe(li)
+  const [a, b, c, d, e] = items.v
+  items.v = [a, d, c, b, e]
+  expect(texts()).toEqual(['head', '1', '4', '9', '2', '5'])
+  for (const [i, li] of [n1, n4, n9, n2, n5].entries()) expect(rows()[i]).toBe(li)
+  items.v = []
+  expect(texts()).toEqual(['head'])
+  items.v = [{ id: 7, name: '7' }]
+  expect(texts()).toEqual(['head', '7'])
+})
+
+test('@for without a key matches items by identity, through their proxies', async () => {
+  const Tags = await load({
+    Tags: `
+prop items: { name: string }[]
+<p>
+  @for (item of items) { <b>{item.name}</b> }
+</p>`,
+  })
+  const items = state([{ name: 'a' }, { name: 'b' }, { name: 'c' }])
+  mount(Tags, target, {
+    get items() {
+      return items.v
+    },
+  })
+  const [a, b, c] = $$('b')
+  items.v = items.v.slice().reverse()
+  expect($$('b').map((el) => el.textContent)).toEqual(['c', 'b', 'a'])
+  for (const [i, el] of [c, b, a].entries()) expect($$('b')[i]).toBe(el)
+})
+
 test('bind on text, checkbox and number inputs, @if/@else', async () => {
   const Form = await load({
     Form: `
