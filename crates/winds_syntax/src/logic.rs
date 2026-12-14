@@ -2,21 +2,20 @@
 //! into plain TypeScript of the same length, so oxc spans equal source spans.
 
 use crate::ast::{Decl, DeclKind, Diagnostic, Logic, Span};
-use crate::js::{is_ident_char, is_ident_start, Lexer, Tok};
+use crate::js::{Lexer, Tok, is_ident_char, is_ident_start};
 
 const BLOCKS: [&[u8]; 6] = [b"if", b"for", b"switch", b"await", b"snippet", b"render"];
 
 /// Words that may legally follow an identifier, so `state in x` is not a declaration.
-const OPERATOR_WORDS: [&[u8]; 8] =
-    [b"as", b"satisfies", b"in", b"of", b"instanceof", b"is", b"extends", b"implements"];
+const OPERATOR_WORDS: [&[u8]; 8] = [b"as", b"satisfies", b"in", b"of", b"instanceof", b"is", b"extends", b"implements"];
 
 /// Does markup start at `i`? (`<tag`, `<!--` or an `@` block.)
 pub fn markup_starts(b: &[u8], i: usize) -> bool {
     match b.get(i) {
         Some(b'<') => b.get(i + 1).is_some_and(|c| c.is_ascii_alphabetic()) || b[i..].starts_with(b"<!--"),
-        Some(b'@') => BLOCKS.iter().any(|kw| {
-            b[i + 1..].starts_with(kw) && !b.get(i + 1 + kw.len()).is_some_and(|&c| is_ident_char(c))
-        }),
+        Some(b'@') => BLOCKS
+            .iter()
+            .any(|kw| b[i + 1..].starts_with(kw) && !b.get(i + 1 + kw.len()).is_some_and(|&c| is_ident_char(c))),
         _ => false,
     }
 }
@@ -38,13 +37,13 @@ pub fn parse(src: &str, diags: &mut Vec<Diagnostic>) -> Logic {
         return Logic { span: Span::new(0, 0), code: String::new(), decls };
     }
 
-    let mut lx = Lexer::new(b, 0);
+    let lx = Lexer::new(b, 0);
     let mut depth = 0i32; // all bracket kinds
     let mut braces = 0i32; // `{` only: 0 means top level
     let mut stmt_start = true;
     let mut end = b.len();
 
-    while let Some((tok, s, e)) = lx.next() {
+    for (tok, s, e) in lx {
         match tok {
             Tok::Newline => {
                 if depth == 0 {
@@ -163,7 +162,7 @@ fn keyword(b: &[u8], code: &mut [u8], s: usize, e: usize, top_level: bool) -> Op
     let replacement: &[u8] = match kind {
         DeclKind::Prop { .. } => b"let ",
         DeclKind::State => b"let  ",
-        DeclKind::Derived => b"const  ",
+        DeclKind::Derived => b"let    ",
         DeclKind::Effect => b"      ",
     };
     code[s..e].copy_from_slice(replacement);
@@ -205,7 +204,7 @@ mod tests {
         assert_eq!(l.code.len(), l.span.end as usize);
         assert_eq!(
             l.code,
-            "let  title = 'x'\nlet  onsave : () => void\nlet     rest\nlet   n: number = 0\nconst   d = n * 2\n       { console.log(n) }"
+            "let  title = 'x'\nlet  onsave : () => void\nlet     rest\nlet   n: number = 0\nlet     d = n * 2\n       { console.log(n) }"
         );
         let kinds: Vec<_> = l.decls.iter().map(|d| d.kind).collect();
         assert_eq!(

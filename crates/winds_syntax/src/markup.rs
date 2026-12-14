@@ -59,7 +59,9 @@ impl Parser<'_> {
             return None;
         }
         let rest = &self.b[self.pos + 1..];
-        BLOCK_WORDS.into_iter().find(|w| rest.starts_with(w.as_bytes()) && !rest.get(w.len()).is_some_and(|&c| is_ident_char(c)))
+        BLOCK_WORDS
+            .into_iter()
+            .find(|w| rest.starts_with(w.as_bytes()) && !rest.get(w.len()).is_some_and(|&c| is_ident_char(c)))
     }
 
     fn name(&mut self) -> Span {
@@ -77,7 +79,12 @@ impl Parser<'_> {
                 let save = self.pos;
                 self.pos += 2;
                 let name = self.name().of(self.src).to_string();
-                let open = self.stack.iter().rev().take_while(|c| matches!(c, Ctx::Tag(_))).any(|c| matches!(c, Ctx::Tag(n) if *n == name));
+                let open = self
+                    .stack
+                    .iter()
+                    .rev()
+                    .take_while(|c| matches!(c, Ctx::Tag(_)))
+                    .any(|c| matches!(c, Ctx::Tag(n) if *n == name));
                 if open {
                     self.pos = save;
                     return out;
@@ -86,7 +93,12 @@ impl Parser<'_> {
                     self.pos += 1;
                 }
                 self.pos = (self.pos + 1).min(self.b.len());
-                self.err("W0203", Span::new(save, self.pos), format!("Unexpected closing tag </{name}>"), Some("Remove it, or add the matching opening tag."));
+                self.err(
+                    "W0203",
+                    Span::new(save, self.pos),
+                    format!("Unexpected closing tag </{name}>"),
+                    Some("Remove it, or add the matching opening tag."),
+                );
                 continue;
             }
             if self.starts("<!--") {
@@ -106,7 +118,12 @@ impl Parser<'_> {
                 if self.stack.iter().any(|c| matches!(c, Ctx::Brace)) {
                     return out; // closes a block (or an element inside it is unclosed)
                 }
-                self.err("W0204", Span::new(self.pos, self.pos + 1), "Unexpected `}`", Some("Write {'}'} for a literal brace."));
+                self.err(
+                    "W0204",
+                    Span::new(self.pos, self.pos + 1),
+                    "Unexpected `}`",
+                    Some("Write {'}'} for a literal brace."),
+                );
                 self.pos += 1;
                 continue;
             }
@@ -204,12 +221,20 @@ impl Parser<'_> {
             let content = Span::new(content_start, content_end);
             if self.stack.is_empty() && name == "style" {
                 if self.style.is_some() {
-                    self.err("W0216", span, "Only one <style> block is allowed per file", Some("Merge the style blocks."));
+                    self.err(
+                        "W0216",
+                        span,
+                        "Only one <style> block is allowed per file",
+                        Some("Merge the style blocks."),
+                    );
                 }
                 self.style = Some(Style { span, content });
                 return None;
             }
-            if self.stack.is_empty() && name == "script" && attrs.iter().all(|a| !matches!(&a.kind, AttrKind::Named { name, .. } if name == "type")) {
+            if self.stack.is_empty()
+                && name == "script"
+                && attrs.iter().all(|a| !matches!(&a.kind, AttrKind::Named { name, .. } if name == "type"))
+            {
                 self.err(
                     "W0217",
                     span,
@@ -242,7 +267,14 @@ impl Parser<'_> {
                 self.err("W0201", name_span, format!("<{name}> is not closed"), Some("Add the closing tag."));
             }
         }
-        Some(Node::Element(Element { span: Span::new(start, self.pos), name, name_span, attrs, children, self_closing }))
+        Some(Node::Element(Element {
+            span: Span::new(start, self.pos),
+            name,
+            name_span,
+            attrs,
+            children,
+            self_closing,
+        }))
     }
 
     fn attrs(&mut self) -> Vec<Attr> {
@@ -287,7 +319,11 @@ impl Parser<'_> {
                     Some(b'{') => AttrValue::Expr(self.braces()),
                     _ => {
                         let vs = self.pos;
-                        while !self.eof() && !self.b[self.pos].is_ascii_whitespace() && !self.at(b'>') && !self.starts("/>") {
+                        while !self.eof()
+                            && !self.b[self.pos].is_ascii_whitespace()
+                            && !self.at(b'>')
+                            && !self.starts("/>")
+                        {
                             self.pos += 1;
                         }
                         AttrValue::Text(Span::new(vs, self.pos))
@@ -529,10 +565,20 @@ impl Parser<'_> {
                 "key" => key = Some(rest),
                 "index" => index = Some(rest),
                 "track" => {
-                    self.err("W0211", Span::new(s, s + 5), "Use `key` instead of `track`", Some("Write `key item.id`."));
+                    self.err(
+                        "W0211",
+                        Span::new(s, s + 5),
+                        "Use `key` instead of `track`",
+                        Some("Write `key item.id`."),
+                    );
                     key = Some(rest);
                 }
-                _ => self.err("W0212", Span::new(s, e), format!("Unknown @for option `{word}`"), Some("Options are `key expr` and `index name`.")),
+                _ => self.err(
+                    "W0212",
+                    Span::new(s, e),
+                    format!("Unknown @for option `{word}`"),
+                    Some("Options are `key expr` and `index name`."),
+                ),
             }
         }
         (item, list, key, index)

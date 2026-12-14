@@ -200,7 +200,7 @@ No config file is needed. `index.html` is generated when the project has none.
 ## 10. Implementation notes (Phase 0 results)
 
 - **npm name.** `winds` is taken on npm. The package is `windsjs`; its CLI binary is still `winds`.
-- **Keyword desugar.** Keywords are replaced by text of the same length so TypeScript parsers see valid code at the original offsets: `state`→`let  `, `derived`→`const  `, `prop`→`let `, `effect`→six spaces (the block becomes a plain block; parsed with `allow_return_outside_function`). In a prop, `?` and `...` become spaces. A keyword only counts when it starts a statement and is followed on the same line by a name (or `{` for `effect`); `state in obj`, `prop as T` and similar stay plain identifiers.
+- **Keyword desugar.** Keywords are replaced by text of the same length so TypeScript parsers see valid code at the original offsets: `state`→`let  `, `derived`→`let    `, `prop`→`let `, `effect`→six spaces (the block becomes a plain block; parsed with `allow_return_outside_function`). In a prop, `?` and `...` become spaces. A keyword only counts when it starts a statement and is followed on the same line by a name (or `{` for `effect`); `state in obj`, `prop as T` and similar stay plain identifiers.
 - **Formatter.** The `oxc_formatter` crate is an empty 0.0.0 placeholder, so the formatter (Phase 2) uses `dprint-plugin-typescript` for embedded TypeScript.
 - **CSS.** Scoping is a small selector rewriter in the compiler; it adds a `w-<hash>` class to every compound selector. Vite already minifies CSS, so lightningcss is not needed.
 - **Signals.** The runtime wraps `alien-signals` 3 (1.9 KB gzip).

@@ -48,6 +48,15 @@ fn expr_keyword(word: &[u8]) -> bool {
     )
 }
 
+impl Iterator for Lexer<'_> {
+    type Item = (Tok, usize, usize);
+
+    /// Next token as `(kind, start, end)`. Spaces, tabs and `\r` are skipped; `\n` is a token.
+    fn next(&mut self) -> Option<Self::Item> {
+        self.token()
+    }
+}
+
 impl<'a> Lexer<'a> {
     pub fn new(b: &'a [u8], pos: usize) -> Self {
         Self { b, pos, regex_ok: true }
@@ -57,8 +66,7 @@ impl<'a> Lexer<'a> {
         self.b.get(i).copied().unwrap_or(0)
     }
 
-    /// Next token as `(kind, start, end)`. Spaces, tabs and `\r` are skipped; `\n` is a token.
-    pub fn next(&mut self) -> Option<(Tok, usize, usize)> {
+    fn token(&mut self) -> Option<(Tok, usize, usize)> {
         while matches!(self.at(self.pos), b' ' | b'\t' | b'\r' | 0x0c) {
             self.pos += 1;
         }
@@ -223,10 +231,10 @@ pub fn matching(b: &[u8], open: usize) -> Option<usize> {
 /// Splits `start..end` at `sep` bytes that are outside brackets, strings and comments.
 pub fn split_top(b: &[u8], start: usize, end: usize, sep: u8) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
-    let mut lx = Lexer::new(&b[..end], start);
+    let lx = Lexer::new(&b[..end], start);
     let mut seg = start;
     let mut depth = 0i32;
-    while let Some((tok, s, e)) = lx.next() {
+    for (tok, s, e) in lx {
         match tok {
             Tok::Punct(b'(' | b'[' | b'{') => depth += 1,
             Tok::Punct(b')' | b']' | b'}') => depth -= 1,
@@ -243,9 +251,9 @@ pub fn split_top(b: &[u8], start: usize, end: usize, sep: u8) -> Vec<(usize, usi
 
 /// Offset of the first identifier `word` outside brackets in `start..end`.
 pub fn find_word(b: &[u8], start: usize, end: usize, word: &[u8]) -> Option<usize> {
-    let mut lx = Lexer::new(&b[..end], start);
+    let lx = Lexer::new(&b[..end], start);
     let mut depth = 0i32;
-    while let Some((tok, s, e)) = lx.next() {
+    for (tok, s, e) in lx {
         match tok {
             Tok::Punct(b'(' | b'[' | b'{') => depth += 1,
             Tok::Punct(b')' | b']' | b'}') => depth -= 1,
@@ -289,7 +297,8 @@ mod tests {
     #[test]
     fn splits_at_top_level() {
         let s = "a; f(b; c); `;`; d";
-        let parts: Vec<_> = split_top(s.as_bytes(), 0, s.len(), b';').into_iter().map(|(a, b)| s[a..b].trim()).collect();
+        let parts: Vec<_> =
+            split_top(s.as_bytes(), 0, s.len(), b';').into_iter().map(|(a, b)| s[a..b].trim()).collect();
         assert_eq!(parts, ["a", "f(b; c)", "`;`", "d"]);
         assert_eq!(find_word(b"x of (of) of y", 0, 14, b"of"), Some(2));
     }
