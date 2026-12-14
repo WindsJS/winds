@@ -5,6 +5,18 @@
     "": {
       "name": "winds-monorepo",
     },
+    "examples/counter": {
+      "name": "example-counter",
+      "dependencies": {
+        "windsjs": "workspace:*",
+      },
+    },
+    "examples/todomvc": {
+      "name": "example-todomvc",
+      "dependencies": {
+        "windsjs": "workspace:*",
+      },
+    },
     "packages/windsjs": {
       "name": "windsjs",
       "version": "0.1.0",
@@ -75,6 +87,10 @@
     "detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
 
     "entities": ["entities@7.0.1", "", {}, "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="],
+
+    "example-counter": ["example-counter@workspace:examples/counter"],
+
+    "example-todomvc": ["example-todomvc@workspace:examples/todomvc"],
 
     "fdir": ["fdir@6.5.0", "", { "peerDependencies": { "picomatch": "^3 || ^4" }, "optionalPeers": ["picomatch"] }, "sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg=="],
 

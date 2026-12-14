@@ -1,0 +1,13 @@
+{
+  "name": "example-todomvc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "winds dev",
+    "build": "winds build",
+    "preview": "winds preview"
+  },
+  "dependencies": {
+    "windsjs": "workspace:*"
+  }
+}

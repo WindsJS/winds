@@ -1,0 +1,9 @@
+state count = 0
+derived double = count * 2
+
+<button onclick={count++}>Clicked {count} {count === 1 ? 'time' : 'times'}</button>
+<p>Double: {double}</p>
+
+<style>
+  button { font: inherit; padding: .5rem 1rem }
+</style>
