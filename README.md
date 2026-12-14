@@ -24,6 +24,7 @@ derived double = count * 2
 - **One way per task.** The whole language fits in [`spec/llms.txt`](spec/llms.txt), about 2,000 tokens, small enough for an AI agent to keep in context. [`spec/SPEC.md`](spec/SPEC.md) is the full spec.
 - **Errors that say what to do.** Every diagnostic has a stable code (`W0304`), an exact location and a help line.
 - **Small output.** Static HTML is cloned from templates, and only the nodes that read state update. A hello world with state ships 2.78 KB of JavaScript (gzip), TodoMVC 5.51 KB (Vite 8 production build, December 2026). `bun run size` fails when they pass 3 KB and 7 KB.
+- **Fast builds.** The Rust compiler turns a component into DOM code and a source map in about 0.2 ms on one thread (`cargo bench -p winds_compiler`, December 2026).
 
 Winds takes compile-away reactivity and scoped CSS from Svelte, `bind` and event modifiers from Vue, `{expressions}` and keys from React, TypeScript-first blocks from Ripple, built-in control flow from Angular, and conventions with auto-imports from Laravel.
 

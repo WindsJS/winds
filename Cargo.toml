@@ -19,6 +19,7 @@ napi = "3"
 napi-derive = "3"
 napi-build = "2"
 insta = "1"
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 winds_syntax = { path = "crates/winds_syntax" }
 winds_compiler = { path = "crates/winds_compiler" }
 winds_fmt = { path = "crates/winds_fmt" }

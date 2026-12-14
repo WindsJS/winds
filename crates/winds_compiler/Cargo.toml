@@ -12,3 +12,8 @@ oxc_sourcemap = { workspace = true }
 
 [dev-dependencies]
 insta = { workspace = true }
+criterion = { workspace = true }
+
+[[bench]]
+name = "compile"
+harness = false
