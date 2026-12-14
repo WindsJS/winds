@@ -7,12 +7,13 @@ W0415 <div> is clickable but not reachable by keyboard `div`
 W0416 <button> has no text for screen readers `button`
 W0416 <button> has no text for screen readers `button`
 W0417 <input> has no label `input`
-W0417 <textarea> has no label `textarea`
+W0417 <input> has no label `input`
 --- fixed
 <img src="/logo.png" />
 <img src="/logo.png" alt="Logo" />
 <div onclick={() => {}}>Click</div>
 <div onclick={() => {}} onkeydown={() => {}} role="button" tabindex="0">Click</div>
+<div class="backdrop" role="presentation" onclick.self={() => {}}></div>
 <button></button>
 <button aria-label="Close">x</button>
 <button><svg></svg></button>
@@ -23,10 +24,11 @@ W0417 <textarea> has no label `textarea`
 <label for="email">Email</label>
 <input id="email" />
 <textarea placeholder="Notes"></textarea>
+<input placeholder="" />
 --- left
 W0414 <img> needs an `alt` attribute `img`
 W0415 <div> is clickable but not reachable by keyboard `div`
 W0416 <button> has no text for screen readers `button`
 W0416 <button> has no text for screen readers `button`
 W0417 <input> has no label `input`
-W0417 <textarea> has no label `textarea`
+W0417 <input> has no label `input`

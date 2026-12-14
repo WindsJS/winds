@@ -32,6 +32,10 @@ fn check(l: &mut Lint, e: &Element, in_label: bool, ids: &[&str]) {
     }
     let has = |names: &[&str]| attr(e, names).is_some();
     let named = has(&["aria-label", "aria-labelledby", "title"]);
+    // A screen reader announces a placeholder when nothing else names the field.
+    let placeholder = attr(e, &["placeholder"]).is_some_and(
+        |a| !matches!(&a.kind, AttrKind::Named { value: AttrValue::Text(s), .. } if s.of(l.src).trim().is_empty()),
+    );
     match e.name.as_str() {
         "img" if !has(&["alt"]) => {
             let help = "Describe the image in `alt`, or write `alt=\"\"` when it is decoration.";
@@ -41,7 +45,9 @@ fn check(l: &mut Lint, e: &Element, in_label: bool, ids: &[&str]) {
             let help = "Put text inside it, or give it an `aria-label`.";
             l.report("W0416", e.name_span, format!("<{}> has no text for screen readers", e.name), help, Vec::new());
         }
-        "input" | "select" | "textarea" if !named && !in_label && !labelled(l.src, e, ids) && !exempt(l.src, e) => {
+        "input" | "select" | "textarea"
+            if !named && !placeholder && !in_label && !labelled(l.src, e, ids) && !exempt(l.src, e) =>
+        {
             let help = "Wrap it in a <label>, point a <label for=\"id\"> at it, or give it an `aria-label`.";
             l.report("W0417", e.name_span, format!("<{}> has no label", e.name), help, Vec::new());
         }
@@ -51,7 +57,8 @@ fn check(l: &mut Lint, e: &Element, in_label: bool, ids: &[&str]) {
     let keys = e.attrs.iter().any(|a| name(a).is_some_and(|n| n.starts_with("onkey")));
     let special = matches!(e.name.as_str(), "window" | "document" | "body");
     if click && !keys && !special && !INTERACTIVE.contains(&e.name.as_str()) && !has(&["role"]) {
-        let help = "Use a <button>, or add role=\"button\", tabindex=\"0\" and an `onkeydown` handler.";
+        let help = "Use a <button>, or add role=\"button\", tabindex=\"0\" and an `onkeydown` handler. \
+                    When the keyboard has another way, such as Esc for a backdrop, add role=\"presentation\".";
         l.report(
             "W0415",
             e.name_span,

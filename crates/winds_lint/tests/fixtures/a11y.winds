@@ -2,6 +2,7 @@
 <img src="/logo.png" alt="Logo" />
 <div onclick={() => {}}>Click</div>
 <div onclick={() => {}} onkeydown={() => {}} role="button" tabindex="0">Click</div>
+<div class="backdrop" role="presentation" onclick.self={() => {}}></div>
 <button></button>
 <button aria-label="Close">x</button>
 <button><svg></svg></button>
@@ -12,3 +13,4 @@
 <label for="email">Email</label>
 <input id="email" />
 <textarea placeholder="Notes"></textarea>
+<input placeholder="" />

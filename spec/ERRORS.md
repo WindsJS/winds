@@ -474,7 +474,12 @@ A keyboard cannot reach or press an element like `<div>` with only `onclick`.
 <button onclick={open()}>Open</button>
 ```
 
-If it must stay a `<div>`, add `role="button"`, `tabindex="0"` and an `onkeydown` handler.
+If it must stay a `<div>`, add `role="button"`, `tabindex="0"` and an `onkeydown` handler. When the keyboard has another way to do the same, as Esc closes a modal, mark the element `role="presentation"`:
+
+```winds
+<window onkeydown.esc={open = false} />
+<div class="backdrop" role="presentation" onclick.self={open = false}>…</div>
+```
 
 ## W0416: Button or link without text
 
@@ -494,6 +499,8 @@ A screen reader names an `<input>`, `<select>` or `<textarea>` by its label.
 <input id="email" bind={email} />
 <input bind={query} aria-label="Search" />
 ```
+
+A `placeholder` names the field too, but it disappears once the user types, so a label is better.
 
 ## W0418: `<template>` wrapper
 
