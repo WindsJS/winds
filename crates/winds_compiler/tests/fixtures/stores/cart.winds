@@ -1,0 +1,21 @@
+import type { Item } from '~/lib/types'
+
+export const CURRENCY = 'USD'
+
+state items: Item[] = []
+state coupon = ''
+derived total = items.reduce((sum, i) => sum + i.price * i.qty, 0)
+const tax = 0.07
+let saved = 0
+
+function add(item: Item): void
+function add(item: Item) {
+  items.push(item)
+}
+
+class Line {}
+
+effect {
+  localStorage.setItem('cart', JSON.stringify(items))
+  saved++
+}

@@ -125,6 +125,30 @@ A `@snippet` at the top level of the markup is local to its file and renders wit
 - `key` defaults to the item itself; give an id when objects get replaced. `index` names the position.
 - `@switch` compares with `===`. `@then` and `@catch` are optional.
 
+## Stores
+
+A file in `src/stores/` with logic and no markup is a store. Any file uses it by its file name, without an import:
+
+```winds
+// src/stores/cart.winds
+state items: Item[] = []
+derived total = items.reduce((sum, i) => sum + i.price, 0)
+
+function add(item: Item) {
+  items.push(item)
+}
+```
+
+```winds
+// src/components/AddButton.winds
+prop item: Item
+
+<button onclick={cart.add(item)}>Add ({cart.items.length} items, {cart.total})</button>
+```
+
+- Everything at the top level is public. Only a `state` can be set from outside: `cart.items = []`.
+- The whole app shares one instance. A store has no props.
+
 ## Styles
 
 `<style>` is scoped: its selectors match only this component's elements. `:global(.x)` matches anywhere.
@@ -143,20 +167,22 @@ A `@snippet` at the top level of the markup is local to its file and renders wit
 | `v-model`, `[(ngModel)]` | `bind={x}` |
 | `{{ x }}` | `{x}` |
 | `<script>`, `<template>` wrappers | logic first, then markup |
+| `createContext`, `defineStore`, `writable()` | a store in `src/stores/` |
 
 ## Project
 
 ```
 index.html        page shell; its script runs mount(App, document.getElementById('app'))
 src/components/   components, used by file name
+src/stores/       stores, used by file name
 src/lib/          plain TypeScript, imported as ~/lib/…
 public/           static files
 ```
 
 `mount` comes from `windsjs`. `winds dev`, `winds build` and `winds preview` run Vite with the Winds plugin; a `vite.config` is optional.
 
-Planned, not built yet: stores (`src/stores/`), file-based routing (`src/pages/`, `load()`, `<head>`), SSR and static export.
+Planned, not built yet: file-based routing (`src/pages/`, `load()`, `<head>`), SSR and static export.
 
 ## Errors
 
-Each error has a code `W####`, the exact place, and a `help` line that says what to write instead. Apply the help. `winds check --json` lists every problem in the project; `winds check --fix` rewrites the habits above and formats the files; `winds explain W0304` explains one code. Run `winds fmt` after editing: the format has no options. `winds make component Card` adds `src/components/Card.winds`. `winds mcp` serves these tools over MCP.
+Each error has a code `W####`, the exact place, and a `help` line that says what to write instead. Apply the help. `winds check --json` lists every problem in the project; `winds check --fix` rewrites the habits above and formats the files; `winds explain W0304` explains one code. Run `winds fmt` after editing: the format has no options. `winds make component Card` adds `src/components/Card.winds`, and `winds make store cart` adds `src/stores/cart.winds`. `winds mcp` serves these tools over MCP.

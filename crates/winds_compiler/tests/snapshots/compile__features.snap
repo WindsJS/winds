@@ -4,6 +4,7 @@ expression: snap
 ---
 import Card from "/src/components/Card.winds";
 import { format } from "~/lib/format";
+export const SIZES = ["s", "m"];
 import * as $ from "windsjs/internal";
 const $$t1 = $.template("<section><h2 title=\"Greeting &amp; more\" class=\"w-1x6nvhh\"> </h2><button class=\"w-1x6nvhh\">Toggle</button><input class=\"w-1x6nvhh\"><dialog class=\"w-1x6nvhh\">Hello <b class=\"w-1x6nvhh\"> </b>!</dialog><!><!><a href=\"/home\" data-tip=\"say &quot;hi&quot;\" class=\"w-1x6nvhh\">Home</a><!><!><!></section>", 1);
 const $$t15 = $.template("<small class=\"w-1x6nvhh\"> </small>", 1);

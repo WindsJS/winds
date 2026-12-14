@@ -1,17 +1,17 @@
 // Vite plugin: compiles .winds files, serves their scoped CSS, auto-imports src/components/** and
-// hot-updates components in place on the dev server.
+// src/stores/**, and hot-updates components in place on the dev server.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { compile } from './native.js'
-import { findComponents, norm } from './project.js'
+import { findImports, norm } from './project.js'
 
 const STYLE = '?winds&type=style&lang.css'
 
 /** @returns {import('vite').Plugin} */
 export default function winds() {
   let root = process.cwd()
-  /** Component name → import path. */
-  let components = {}
+  /** Component or store name → import path. */
+  let imports = {}
   /** File → scoped CSS of its last compile. */
   const styles = new Map()
   /** File → JS of its last compile, to tell a style-only edit apart. */
@@ -19,10 +19,10 @@ export default function winds() {
   let hmr = false
 
   const scan = () => {
-    components = findComponents(root)
+    imports = findImports(root)
   }
 
-  const run = (code, file, hot = false) => compile(code, norm(path.relative(root, file)), components, hot)
+  const run = (code, file, hot = false) => compile(code, norm(path.relative(root, file)), imports, hot)
 
   return {
     name: 'winds',
@@ -38,9 +38,9 @@ export default function winds() {
       scan()
     },
     configureServer(server) {
-      const dir = norm(root) + '/src/components/'
+      const dirs = ['/src/components/', '/src/stores/'].map((d) => norm(root) + d)
       const changed = (file) => {
-        if (!file.endsWith('.winds') || !norm(file).startsWith(dir)) return
+        if (!file.endsWith('.winds') || !dirs.some((d) => norm(file).startsWith(d))) return
         scan()
         server.moduleGraph.invalidateAll()
         server.ws.send({ type: 'full-reload' })

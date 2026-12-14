@@ -1,0 +1,4 @@
+prop id: string
+state count = 0
+
+<p>{count}</p>

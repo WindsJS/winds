@@ -37,19 +37,21 @@ export const describe = (p) => `${p.file}:${p.line}:${p.column} ${p.code} ${p.me
 
 export const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
 
-/** Component name → import path, for every .winds file under `root`/src/components. */
-export function findComponents(root) {
+/** Name → import path of every .winds file under `root`/src/components and `root`/src/stores: what files use without importing. */
+export function findImports(root) {
   const found = {}
-  let files = []
-  try {
-    files = readdirSync(path.join(root, 'src/components'), { recursive: true })
-  } catch {}
-  for (const f of files) {
-    if (!f.endsWith('.winds')) continue
-    const name = path.basename(f, '.winds')
-    const url = '/src/components/' + norm(f)
-    if (found[name]) console.warn(`[winds] Two components named ${name}: ${found[name]} and ${url}`)
-    found[name] = url
+  for (const folder of ['components', 'stores']) {
+    let files = []
+    try {
+      files = readdirSync(path.join(root, 'src', folder), { recursive: true })
+    } catch {}
+    for (const f of files) {
+      if (!f.endsWith('.winds')) continue
+      const name = path.basename(f, '.winds')
+      const url = `/src/${folder}/${norm(f)}`
+      if (found[name]) console.warn(`[winds] Two files named ${name}: ${found[name]} and ${url}`)
+      found[name] = url
+    }
   }
   return found
 }

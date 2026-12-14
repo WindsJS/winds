@@ -1,0 +1,6 @@
+---
+source: crates/winds_compiler/tests/compile.rs
+expression: snap
+---
+W0317 A store has no markup `<p>{count}</p>`
+W0318 A store has no props `prop`

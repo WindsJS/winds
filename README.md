@@ -63,9 +63,10 @@ Run every check with `bun run verify`, after installing the test browsers once w
 - [x] `winds fmt`, with no options
 - [x] `winds check --fix`, which rewrites React, Vue, Svelte and Angular habits into Winds
 - [x] Source maps to `.winds` files, and hot updates that keep component state
-- [ ] Stores, file-based routing, server-side rendering and static export
-- [x] `winds new`, `winds make component` and `winds mcp`, an MCP server for AI agents
-- [ ] Page and store generators, and an AI evaluation suite
+- [x] Stores, shared by the whole app
+- [ ] File-based routing, server-side rendering and static export
+- [x] `winds new`, `winds make component | store` and `winds mcp`, an MCP server for AI agents
+- [ ] Page generator, and an AI evaluation suite
 - [ ] Editor extension and published benchmarks
 
 ## License

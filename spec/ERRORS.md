@@ -222,9 +222,9 @@ state user = { name: 'Ada', age: 36 }
 <p>{user.name}</p>
 ```
 
-## W0306: `export default` in a component
+## W0306: `export default` in a `.winds` file
 
-The file itself is the component's default export. Named exports such as `export const x = 1` are allowed and stay at module level.
+The file itself is the default export: the component, or the store. Named exports such as `export const x = 1` are allowed and stay at module level.
 
 Remove the `export default`.
 
@@ -291,6 +291,18 @@ On a component, `bind` names the prop it makes two-way.
 A PascalCase tag is a component, and no component with this name exists. Components in `src/components/**` are found by file name; any other component needs an import, or a variable that holds it.
 
 Check the name, put the file in `src/components/`, or import it.
+
+## W0317: A store has no markup
+
+A file in `src/stores/` is a store: logic only, with no markup and no `<style>`. Components show the store's data.
+
+Move the markup into a component in `src/components/`, which reads the store by its name: `{cart.total}`.
+
+## W0318: A store has no props
+
+A store is created once, not by a parent, so nothing passes it props.
+
+Keep its data in `state`, and change it in functions: `function load(id: string) { … }`.
 
 ## W0401: File is not formatted
 

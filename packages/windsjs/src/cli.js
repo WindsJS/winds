@@ -16,6 +16,7 @@ Commands:
   explain <code>           Explain a diagnostic code, such as W0304
   new <folder>             Create a project
   make component <Name>    Add src/components/<Name>.winds
+  make store <name>        Add src/stores/<name>.winds
   mcp                      Serve the tools to AI agents over MCP (stdio)
   help                     Show this help
 
@@ -95,10 +96,10 @@ const commands = {
     console.log(`Created ${files.length} files in ${args[0]}. Next:\n\n  cd ${args[0]}\n  ${pm} install\n  ${pm} run dev`)
   },
   async make() {
-    if (args[0] !== 'component') return fail('Usage: winds make component <Name>. Pages and stores come with routing and stores.')
-    const { component } = await import('./make.js')
+    if (args[0] !== 'component' && args[0] !== 'store') return fail('Usage: winds make component <Name>, or winds make store <name>.')
+    const { make } = await import('./make.js')
     const { norm, projectRoot } = await import('./project.js')
-    console.log(`Created ${norm(path.relative(process.cwd(), component(projectRoot(), args[1])))}`)
+    console.log(`Created ${norm(path.relative(process.cwd(), make(projectRoot(), args[0], args[1])))}`)
   },
   async mcp() {
     const { serve } = await import('./mcp.js')

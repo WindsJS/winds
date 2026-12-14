@@ -7,8 +7,9 @@ use std::path::Path;
 
 use winds_syntax::{DeclKind, Logic, Span};
 
-use crate::Options;
+use crate::logic::Analysis;
 use crate::template::{Code, Gen, Mark};
+use crate::{Options, store};
 
 pub struct Module {
     pub text: String,
@@ -25,8 +26,10 @@ pub struct Module {
 }
 
 impl Module {
-    pub fn new(logic: &Logic, hoisted: &[oxc::span::Span], generator: &Gen, body: &Code, opts: &Options) -> Self {
+    /// A store's module when `store` is set: its logic returns the store's members.
+    pub fn new(logic: &Logic, analysis: &Analysis, generator: &Gen, body: &Code, opts: &Options, store: bool) -> Self {
         let code = &logic.code;
+        let hoisted = &analysis.hoisted;
         let mut text = String::new();
         let mut segs = Vec::new();
         for s in hoisted {
@@ -37,7 +40,10 @@ impl Module {
         text += "import * as $ from 'windsjs/internal';\n";
         text += &generator.hoisted;
         let name = component_name(opts.filename);
-        text += &format!("export default function {name}($$props) {{\n");
+        text += &match store {
+            true => "export default $.store(() => {\n".to_string(),
+            false => format!("export default function {name}($$props) {{\n"),
+        };
         let l = text.len();
         segs.push((l, 0, code.len()));
         let mut blanked = code.clone().into_bytes();
@@ -51,14 +57,23 @@ impl Module {
         text += &String::from_utf8(blanked).expect("only whole statements are blanked");
         text += "\n;\n";
         let t = text.len();
-        segs.extend(body.segs.iter().map(|&(a, b, c)| (a + t, b, c)));
-        text += &body.text;
-        text += "}\n";
+        if store {
+            text += &store::members(&analysis.members);
+            // In dev the store's file names it, so a new version keeps its state.
+            text += &match opts.hmr {
+                true => format!("}}, {:?});\n", opts.filename),
+                false => "});\n".to_string(),
+            };
+        } else {
+            segs.extend(body.segs.iter().map(|&(a, b, c)| (a + t, b, c)));
+            text += &body.text;
+            text += "}\n";
+        }
         if !generator.delegated.is_empty() {
             let events: Vec<String> = generator.delegated.iter().map(|e| format!("'{e}'")).collect();
             text += &format!("$.delegate([{}]);\n", events.join(", "));
         }
-        if opts.hmr {
+        if opts.hmr && !store {
             // The function becomes a stable wrapper, which a new version of this file updates in place.
             text += &format!(
                 "if (import.meta.hot) {{\n{name} = $.hmr({:?}, {name});\nimport.meta.hot.accept();\n}}\n",

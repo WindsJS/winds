@@ -9,7 +9,7 @@ A `.winds` file with markup. Its file name is its tag: `TodoItem.winds` is `<Tod
 _Avoid_: view, widget, template
 
 **Store**:
-A `.winds` file without markup. Its top-level names are shared by the whole app under the file's name.
+A `.winds` file in `src/stores/`: logic with no markup. Its top-level names are shared by the whole app under the file's name.
 _Avoid_: service, global state, context
 
 **Page**:

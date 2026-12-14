@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import * as native from './native.js'
-import { describe, files, findComponents, norm, plural, problem, projectRoot } from './project.js'
+import { describe, files, findImports, norm, plural, problem, projectRoot } from './project.js'
 
 /**
  * The problems in every .winds file under `targets`, after fixing what can be fixed when `fix` is set.
@@ -11,18 +11,18 @@ import { describe, files, findComponents, norm, plural, problem, projectRoot } f
  * @returns {{ files: number, fixed: string[], problems: Array<{ file: string, line: number, column: number, code: string, message: string, help?: string, fixable?: true }> }}
  */
 export function check(targets, { fix = false } = {}) {
-  const components = new Map()
+  const imports = new Map()
   const fixed = []
   const problems = []
   const all = targets.flatMap(files)
   for (const file of all) {
     const root = projectRoot(path.dirname(file))
-    if (!components.has(root)) components.set(root, findComponents(root))
+    if (!imports.has(root)) imports.set(root, findImports(root))
     const source = readFileSync(file, 'utf8')
     const name = norm(path.relative(root, file))
-    let diagnostics = native.check(source, name, components.get(root))
+    let diagnostics = native.check(source, name, imports.get(root))
     if (fix && diagnostics.some((d) => d.fixable)) {
-      const out = native.fix(source, name, components.get(root))
+      const out = native.fix(source, name, imports.get(root))
       if (out.code !== source) {
         writeFileSync(file, out.code)
         fixed.push(norm(path.relative(process.cwd(), file)))

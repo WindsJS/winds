@@ -3,18 +3,19 @@ import { beforeEach, expect, test } from 'bun:test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { compile } from '../src/native.js'
 import { mount } from '../src/runtime/index.ts'
-import { hmr, state } from '../src/runtime/internal.ts'
+import { hmr, state, store, user_effect } from '../src/runtime/internal.ts'
 
 let run = 0
 let target: HTMLElement
 
-/** Compiles components (name → source; the first is returned) and imports them like the Vite plugin would. */
+/** Compiles components and stores (name → source; the first is returned) and imports them like the Vite plugin would.
+ *  A lowercase name is a store. */
 async function load(files: Record<string, string>, hot = false): Promise<(props: any) => Node> {
   const dir = new URL(`./.out/${++run}/`, import.meta.url)
   mkdirSync(dir, { recursive: true })
   const auto = Object.fromEntries(Object.keys(files).map((name) => [name, `./${name}.js`]))
   for (const [name, src] of Object.entries(files)) {
-    const out = compile(src, `src/components/${name}.winds`, auto, hot)
+    const out = compile(src, `src/${/^[a-z]/.test(name) ? 'stores' : 'components'}/${name}.winds`, auto, hot)
     if (out.diagnostics.length) throw new Error(`${name}: ${JSON.stringify(out.diagnostics)}`)
     writeFileSync(new URL(`${name}.js`, dir), out.js)
   }
@@ -206,4 +207,62 @@ test('a hot update re-renders each instance in place and keeps its state', async
   expect(target.firstChild).toBe(first)
   $$('button')[0].click()
   expect($$('button').map((b) => b.textContent)).toEqual(['v2 1 new', 'v2 2 new'])
+})
+
+test('a store is one object that every file reads and writes by name', async () => {
+  const App = await load({
+    App: `<Add /><Total />`,
+    Add: `<button onclick={cart.add(2)}>add</button><button onclick={cart.items = []}>clear</button>`,
+    Total: `<p>{cart.items.length} {cart.total}</p>`,
+    cart: `
+const log: string[] = []
+state items: number[] = []
+derived total = items.reduce((a, b) => a + b, 0)
+
+function add(n: number) {
+  items.push(n)
+}
+
+effect {
+  log.push(\`total \${total}\`)
+}`,
+  })
+  const cart = (await import(new URL(`./.out/${run}/cart.js`, import.meta.url).href)).default
+  mount(App, target)
+  expect($('p').textContent).toBe('0 0')
+  $$('button')[0].click()
+  $$('button')[0].click()
+  expect($('p').textContent).toBe('2 4')
+  $$('button')[1].click()
+  expect($('p').textContent).toBe('0 0')
+  cart.add(5)
+  expect($('p').textContent).toBe('1 5')
+  expect(cart.log).toEqual(['total 0', 'total 2', 'total 4', 'total 0', 'total 5'])
+})
+
+test('a new version of a store starts from the old values and stops the old effects', () => {
+  const runs: string[] = []
+  const make = (tag: string) => () => {
+    const n = state(0, 'n')
+    user_effect(() => {
+      runs.push(`${tag} ${n.v}`)
+      return () => runs.push(`${tag} stop`)
+    })
+    return {
+      get n() {
+        return n.v
+      },
+      set n(v) {
+        n.v = v
+      },
+    }
+  }
+  const v1 = store(make('v1'), 'test/s.winds')
+  v1.n = 5
+  const v2 = store(make('v2'), 'test/s.winds')
+  expect(v2.n).toBe(5)
+  v1.n = 6
+  // A cleanup runs before each re-run, and once more when the new version replaces v1.
+  expect(runs).toEqual(['v1 0', 'v1 stop', 'v1 5', 'v2 5', 'v1 stop'])
+  expect(store(make('plain')).n).toBe(0)
 })

@@ -11,7 +11,7 @@ const cli = at('packages/windsjs/src/cli.js')
 const out = at('e2e/.out')
 
 /** `winds` run with `args`; its output is in the error when it fails. */
-const winds = (...args: string[]) => execFileSync(process.execPath, [cli, ...args], { encoding: 'utf8' })
+export const winds = (...args: string[]) => execFileSync(process.execPath, [cli, ...args], { encoding: 'utf8' })
 
 /** Lets `dir` import `windsjs` from this checkout, as if it were installed. */
 export function link(dir: string) {

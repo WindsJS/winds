@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { docs } from './native.js'
-import { findComponents, norm } from './project.js'
+import { findImports, norm } from './project.js'
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 
@@ -21,11 +21,9 @@ The Winds reference follows.
 
 `
 
-const APP = `state name = 'Winds'
-
-<main>
-  <h1>Hello {name}</h1>
-  <input bind={name} aria-label="Name" />
+const APP = `<main>
+  <h1>{user.greeting}</h1>
+  <input bind={user.name} aria-label="Name" />
   <Counter step={2} />
 </main>
 
@@ -43,6 +41,10 @@ derived double = count * 2
 
 <button onclick={count += step}>Clicked {count} {count === 1 ? 'time' : 'times'}</button>
 <p>Double: {double}</p>
+`
+
+const USER = `state name = 'Winds'
+derived greeting = \`Hello \${name}\`
 `
 
 /** Writes a project into `dir`, which must be missing or empty. Returns the files written, relative to `dir`. */
@@ -81,6 +83,7 @@ mount(App, document.getElementById('app'))
     'src/app.css': 'body {\n  font-family: system-ui, sans-serif;\n}\n',
     'src/App.winds': APP,
     'src/components/Counter.winds': COUNTER,
+    'src/stores/user.winds': USER,
     'AGENTS.md': AGENTS + docs(),
     '.gitignore': 'node_modules\ndist\n',
   }
@@ -88,12 +91,28 @@ mount(App, document.getElementById('app'))
   return Object.keys(files)
 }
 
-/** Writes `src/components/<name>.winds` under `root` and returns its path; never replaces a file. */
-export function component(root, name) {
-  if (!/^[A-Z][A-Za-z0-9]*$/.test(name ?? '')) throw new Error(`A component name is PascalCase, such as TodoItem. Got "${name ?? ''}".`)
-  const file = path.join(root, 'src/components', `${name}.winds`)
-  const known = findComponents(root)[name]
-  if (known || existsSync(file)) throw new Error(`A component named ${name} already exists: ${known ?? norm(path.relative(process.cwd(), file))}.`)
-  write(file, `prop title = '${name}'\n\n<section>\n  <h2>{title}</h2>\n  <slot />\n</section>\n`)
+const kinds = {
+  component: {
+    name: [/^[A-Z][A-Za-z0-9]*$/, 'PascalCase, such as TodoItem'],
+    folder: 'src/components',
+    text: (name) => `prop title = '${name}'\n\n<section>\n  <h2>{title}</h2>\n  <slot />\n</section>\n`,
+  },
+  store: {
+    name: [/^[a-z][A-Za-z0-9]*$/, 'camelCase, such as cart'],
+    folder: 'src/stores',
+    text: () => 'state items: string[] = []\nderived count = items.length\n\nfunction add(item: string) {\n  items.push(item)\n}\n',
+  },
+}
+
+/** Writes `src/components/<Name>.winds` or `src/stores/<name>.winds` under `root` and returns its path; never replaces a file. */
+export function make(root, kind, name) {
+  const k = kinds[kind]
+  if (!k) throw new Error(`winds make adds a component or a store. Got "${kind ?? ''}".`)
+  const [pattern, example] = k.name
+  if (!pattern.test(name ?? '')) throw new Error(`A ${kind} name is ${example}. Got "${name ?? ''}".`)
+  const file = path.join(root, k.folder, `${name}.winds`)
+  const known = findImports(root)[name]
+  if (known || existsSync(file)) throw new Error(`${name} already exists: ${known ?? norm(path.relative(process.cwd(), file))}.`)
+  write(file, k.text(name))
   return file
 }

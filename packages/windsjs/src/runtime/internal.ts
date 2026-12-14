@@ -715,6 +715,30 @@ function instance(h: Hot, props: any): Node {
   return frag
 }
 
+// ── Stores ──────────────────────────────────────────────────────────────────
+
+/** Dev: the states of each store file by name, and the disposer of its effects. */
+const stores = new Map<string, [Map<string, State<unknown>>, Fn]>()
+
+/** A store: what `make` returns. Its effects run once its top level has run, and no component owns them.
+ *  Dev: `id` names its file, so a new version starts from the old one's values and stops its effects. */
+export function store<T>(make: () => T, id?: string): T {
+  const old = id === undefined ? undefined : stores.get(id)
+  const prev = [states, restore] as const
+  const mine = new Map<string, State<unknown>>()
+  states = id === undefined ? null : mine
+  restore = old ? new Map(untrack(() => [...old[0]].map(([k, s]) => [k, s.v] as const))) : null
+  try {
+    const [members, dispose] = settle(() => scope(make))
+    // Stopped once the new version exists, so an error in it leaves the old one running.
+    old?.[1]()
+    if (id !== undefined) stores.set(id, [mine, dispose])
+    return members
+  } finally {
+    ;[states, restore] = prev
+  }
+}
+
 // ── Mount ───────────────────────────────────────────────────────────────────
 
 /** Renders `Comp` at the end of `target`. Returns a function that removes it. */

@@ -143,9 +143,9 @@ The target of a binding must be assignable: a `state`, a prop, or a member such 
 - `@switch` compares with `===`. A `@case` can list several values.
 - `@await` shows its first part while the promise is pending. `@then` and `@catch` are optional.
 
-## 5. Stores (Phase 3)
+## 5. Stores
 
-A `.winds` file in `src/stores/` with no markup is a store. It is imported automatically under its file name.
+A `.winds` file in `src/stores/` is a store: logic, with no markup and no `<style>` (W0317). Any file uses it under its file name, without importing it.
 
 ```winds
 // src/stores/cart.winds  → cart.items, cart.total, cart.add(item)
@@ -154,7 +154,11 @@ derived total = items.reduce((sum, i) => sum + i.price * i.qty, 0)
 function add(item: Item) { items.push(item) }
 ```
 
-Everything at a store's top level is public. On the server each request gets its own instance.
+- Everything at a store's top level is public. Markup that reads a store's `state` or `derived` updates when it changes.
+- Only a `state` can be set from outside: `cart.items = []`. Other names are read-only.
+- A store has one instance, created when a file first uses it. Its `effect`s run once its top level has run, and keep running.
+- A store has no props (W0318). A named export, such as `export const LIMIT = 10`, is also a module export.
+- Planned with SSR: on the server, each request gets its own instance, so data never leaks between users.
 
 ## 6. Pages and routing (Phase 3)
 
@@ -183,7 +187,7 @@ Until Phase 3 lands, the project has its own `index.html`, whose script mounts t
 ```
 src/pages/        routes (Phase 3)
 src/components/   components, auto-imported by file name
-src/stores/       stores, auto-imported by file name (Phase 3)
+src/stores/       stores, auto-imported by file name
 src/lib/          plain TypeScript, imported as ~/lib/…
 src/app.css       global CSS
 public/           static files
@@ -196,7 +200,7 @@ No config file is needed: without a `vite.config`, the `winds` CLI runs Vite wit
 ## 9. Tooling
 
 - `winds dev [root]`, `winds build [root]`, `winds preview [root]`: Vite 8 with the Winds plugin. They take Vite's `--port`, `--host`, `--open`, `--strictPort`, `--base`, `--mode`, `--outDir`, `--emptyOutDir` and `--sourcemap`.
-- `winds dev` updates an edited component in place, without a reload. Each mounted instance re-renders and keeps the values of its `state` by name; a renamed `state` starts from its new initial value. The components inside it are created again, so their state starts over. An edit to `<style>` alone swaps the CSS and leaves the DOM as it is.
+- `winds dev` updates an edited component in place, without a reload. Each mounted instance re-renders and keeps the values of its `state` by name; a renamed `state` starts from its new initial value. The components inside it are created again, so their state starts over. An edit to `<style>` alone swaps the CSS and leaves the DOM as it is. An edited store keeps the values of its `state`s by name, stops the effects of its old version, and re-renders the components that use it.
 - The compiled JS has a source map to the `.winds` file, so the browser's debugger and stack traces show the source. `winds build --sourcemap` writes the maps of a build.
 - `winds check [paths]` checks every `.winds` file under the paths (default: the current folder): syntax, compiler checks, lint rules and formatting. It lists each problem as `file:line:column code message` with its help line, and exits with 1 when there are problems. `--json` prints an array of `{ file, line, column, code, message, help, fixable }` instead; lines and columns start at 1, and `fixable` is there only when it is true.
 - `winds check --fix` first rewrites what it can, formats the file, and writes the files it changed; then it lists the problems left. A fix that would overlap another waits for the next round, and a file gets at most 10 rounds.
@@ -204,8 +208,8 @@ No config file is needed: without a `vite.config`, the `winds` CLI runs Vite wit
 - `winds fmt [paths]` formats every `.winds` file under the paths in place. `--check` changes nothing and exits with 1 when a file is not formatted. A file with syntax errors is left as it is and its errors are listed. `--json` prints `{ changed, problems }`.
 - The format has no options: 2-space indent, 100 columns, single quotes and no semicolons in TypeScript. Logic, markup and `<style>` come in that order, a blank line apart. dprint formats the TypeScript and malva the CSS. In markup, the formatter changes only whitespace that renders the same, so a formatted file compiles to the same code; it keeps blank lines between nodes and breaks an element over lines when it is too long or the source broke it.
 - The lint rules (`W04xx`) find habits from React, Vue, Svelte and Angular, such as `className`, `onClick`, `v-if`, `{#each}`, hooks, runes and JSX in markup, and rewrite them into Winds. They also find missing accessibility basics: `alt` on images, text in buttons and links, labels on form fields, and keyboard access for click handlers. A `<script>` or `<template>` wrapper is unwrapped, so a Vue or Svelte component becomes a Winds file.
-- `winds new <folder>` writes a project: `package.json`, `index.html`, `src/main.js`, `src/app.css`, `src/App.winds`, a component, `.gitignore`, and an `AGENTS.md` that holds `llms.txt` for AI agents.
-- `winds make component <Name>` adds `src/components/<Name>.winds` to the project around the current folder. It never replaces a file or reuses a component name.
+- `winds new <folder>` writes a project: `package.json`, `index.html`, `src/main.js`, `src/app.css`, `src/App.winds`, a component, a store, `.gitignore`, and an `AGENTS.md` that holds `llms.txt` for AI agents.
+- `winds make component <Name>` adds `src/components/<Name>.winds`, and `winds make store <name>` adds `src/stores/<name>.winds`, to the project around the current folder. Neither replaces a file or reuses a name.
 - `winds mcp` serves the tools `docs`, `check`, `fmt`, `explain` and `make` to AI agents over MCP (stdio). They act only inside the folder it runs in.
 - `winds help` lists the commands; `winds --version` prints the version.
 - Planned: the type checker in `winds check`.

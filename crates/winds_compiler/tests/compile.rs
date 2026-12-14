@@ -1,18 +1,21 @@
-//! Snapshot of the JS, CSS and diagnostics compiled from every fixture in tests/fixtures.
+//! Snapshot of the JS, CSS and diagnostics compiled from every fixture in tests/fixtures, where
+//! the files in tests/fixtures/stores compile as stores.
 
 use std::collections::HashMap;
 
 #[test]
 fn fixtures() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
-    let mut paths: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
+    let list = |d: &std::path::Path| std::fs::read_dir(d).unwrap().map(|e| e.unwrap().path()).filter(|p| p.is_file());
+    let mut paths: Vec<_> = list(&dir).chain(list(&dir.join("stores"))).collect();
     paths.sort();
     let auto: HashMap<String, String> =
         ["TodoItem", "Card"].iter().map(|n| (n.to_string(), format!("/src/components/{n}.winds"))).collect();
     for path in paths {
         let src = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
         let name = path.file_stem().unwrap().to_string_lossy().to_string();
-        let filename = format!("src/components/{name}.winds");
+        let folder = if path.parent().unwrap().ends_with("stores") { "stores" } else { "components" };
+        let filename = format!("src/{folder}/{name}.winds");
         let out = winds_compiler::compile(
             &src,
             &winds_compiler::Options { filename: &filename, auto_imports: &auto, hmr: false },
@@ -38,4 +41,17 @@ fn hmr() {
     let out = winds_compiler::compile(&src, &opts);
     assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
     insta::assert_snapshot!("counter_hmr", out.js);
+}
+
+/// The dev build of a store names its file and its states, so a new version keeps their values.
+#[test]
+fn store_hmr() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/stores/cart.winds");
+    let src = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+    let opts = winds_compiler::Options { filename: "src/stores/cart.winds", auto_imports: &HashMap::new(), hmr: true };
+    let out = winds_compiler::compile(&src, &opts);
+    assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
+    assert!(out.js.contains(r#"let items = $.state([], "items");"#), "{}", out.js);
+    assert!(out.js.contains(r#"}, "src/stores/cart.winds");"#), "{}", out.js);
+    assert!(!out.js.contains("import.meta.hot"), "{}", out.js);
 }

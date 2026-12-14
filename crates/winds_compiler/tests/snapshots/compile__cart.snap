@@ -1,0 +1,55 @@
+---
+source: crates/winds_compiler/tests/compile.rs
+expression: snap
+---
+export const CURRENCY = "USD";
+import * as $ from "windsjs/internal";
+export default $.store(() => {
+	let items = $.state([]);
+	let coupon = $.state("");
+	let total = $.derived(() => items.v.reduce((sum, i) => sum + i.price * i.qty, 0));
+	const tax = .07;
+	let saved = 0;
+	function add(item) {
+		items.v.push(item);
+	}
+	class Line {}
+	;
+	$.user_effect(() => {
+		localStorage.setItem("cart", JSON.stringify(items.v));
+		saved++;
+	});
+	;
+	return {
+		get CURRENCY() {
+			return CURRENCY;
+		},
+		get items() {
+			return items.v;
+		},
+		set items($$v) {
+			items.v = $$v;
+		},
+		get coupon() {
+			return coupon.v;
+		},
+		set coupon($$v) {
+			coupon.v = $$v;
+		},
+		get total() {
+			return total.v;
+		},
+		get tax() {
+			return tax;
+		},
+		get saved() {
+			return saved;
+		},
+		get add() {
+			return add;
+		},
+		get Line() {
+			return Line;
+		}
+	};
+});

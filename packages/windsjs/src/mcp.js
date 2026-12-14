@@ -1,11 +1,11 @@
 // winds mcp: a Model Context Protocol server over stdio, so an AI agent can read the Winds
-// reference, check and format its files, and add components. One JSON-RPC 2.0 message per line.
+// reference, check and format its files, and add components and stores. One JSON-RPC 2.0 message per line.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { check } from './check.js'
 import { fmt } from './fmt.js'
-import { component } from './make.js'
+import { make } from './make.js'
 import { docs, explain } from './native.js'
 import { norm, projectRoot } from './project.js'
 
@@ -50,16 +50,17 @@ const tools = {
     run: (a) => explain(String(a.code).toUpperCase()) ?? `Unknown code ${a.code}.`,
   },
   make: {
-    description: 'Adds src/components/<name>.winds, which every component can use as <Name />. Never replaces a file.',
+    description:
+      'Adds src/components/<Name>.winds, which any file uses as <Name />, or src/stores/<name>.winds, which any file uses as `name`. Never replaces a file.',
     inputSchema: {
       type: 'object',
-      properties: { kind: { type: 'string', enum: ['component'] }, name: { type: 'string', description: 'PascalCase.' } },
+      properties: {
+        kind: { type: 'string', enum: ['component', 'store'] },
+        name: { type: 'string', description: 'PascalCase for a component, camelCase for a store.' },
+      },
       required: ['kind', 'name'],
     },
-    run: (a) => {
-      if (a.kind !== 'component') throw new Error('make adds components. Pages and stores come with routing and stores.')
-      return norm(path.relative(process.cwd(), component(projectRoot(), a.name)))
-    },
+    run: (a) => norm(path.relative(process.cwd(), make(projectRoot(), a.kind, a.name))),
   },
 }
 

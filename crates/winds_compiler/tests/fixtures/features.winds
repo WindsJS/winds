@@ -1,4 +1,6 @@
 import { format } from '~/lib/format'
+export const SIZES = ['s', 'm'] as const
+export type { Item } from '~/lib/types'
 
 prop user: { name: string; avatar?: string }
 prop onclose?: () => void

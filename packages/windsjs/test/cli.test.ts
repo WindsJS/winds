@@ -101,13 +101,13 @@ test('winds explain prints the documentation of a code', () => {
 })
 
 test('winds help, --version and an unknown command', () => {
-  expect(winds(['help']).out).toContain('make component <Name>')
+  expect(winds(['help']).out).toContain('make store <name>')
   expect(winds(['check', '--help']).out).toStartWith('Usage: winds <command>')
   expect(winds(['-v']).out.trim()).toMatch(/^\d+\.\d+\.\d+$/)
   expect(winds(['nope']).code).toBe(1)
 })
 
-test('winds new writes a project that passes winds check, and winds make adds components to it', () => {
+test('winds new writes a project that passes winds check, and winds make adds components and stores to it', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'winds-new-'))
   try {
     expect(winds(['new', 'my app'], dir).code).toBe(0)
@@ -119,6 +119,9 @@ test('winds new writes a project that passes winds check, and winds make adds co
     expect(winds(['make', 'component', 'Card'], path.join(app, 'src')).out).toBe('Created components/Card.winds\n')
     expect(winds(['make', 'component', 'Card'], app).code).toBe(2)
     expect(winds(['make', 'component', 'card'], app).code).toBe(2)
+    expect(winds(['make', 'store', 'cart'], app).out).toBe('Created src/stores/cart.winds\n')
+    expect(winds(['make', 'store', 'Cart'], app).code).toBe(2)
+    expect(winds(['make', 'store', 'cart'], app).code).toBe(2)
     expect(winds(['make', 'page', 'Home'], app).code).toBe(1)
 
     const check = winds(['check', '--json'], app)

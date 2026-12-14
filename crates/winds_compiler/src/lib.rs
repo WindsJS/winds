@@ -1,4 +1,4 @@
-//! `.winds` → JavaScript for the DOM, plus scoped CSS.
+//! `.winds` → JavaScript for the DOM, plus scoped CSS. A file in `src/stores/` is a store.
 //!
 //! 1. `winds_syntax` splits the file and desugars keywords to same-length TS.
 //! 2. `logic` (parse #1) reads the logic alone: imports, exports and reactive names.
@@ -21,11 +21,12 @@ mod module;
 mod print;
 mod reactive;
 mod sourcemap;
+mod store;
 mod template;
 
 pub use diagnostics::explain;
 use module::Module;
-use template::Gen;
+use template::{Code, Gen};
 
 pub struct Options<'a> {
     /// Path of the file: names the component and seeds the CSS scope class.
@@ -60,14 +61,21 @@ pub fn compile(src: &str, opts: &Options) -> Output {
     let Some(analysis) = logic::analyze(&doc.logic, &mut out.diagnostics) else {
         return out;
     };
+    let store = store::is_store(opts.filename);
+    if store {
+        store::check(&doc, src, &mut out.diagnostics);
+        if !out.diagnostics.is_empty() {
+            return out;
+        }
+    }
 
     let class = doc.style.as_ref().map(|_| css::class_name(opts.filename));
     let mut generator = Gen::new(src, &analysis.reactive, class.clone());
-    let body = generator.component(&doc.nodes);
+    let body = if store { Code::default() } else { generator.component(&doc.nodes) };
     // Template errors skip their code, so the checks below still run.
     out.diagnostics.append(&mut generator.diags);
 
-    let module = Module::new(&doc.logic, &analysis.hoisted, &generator, &body, opts);
+    let module = Module::new(&doc.logic, &analysis, &generator, &body, opts, store);
     let rewritten = reactive::rewrite(&module, &generator.components, opts.auto_imports, &mut out.diagnostics);
     let Some((rewritten, chunks)) = rewritten.filter(|_| out.diagnostics.is_empty()) else {
         return out;
