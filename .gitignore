@@ -1,0 +1,6 @@
+target/
+node_modules/
+dist/
+*.node
+.winds/
+packages/windsjs/test/.out/

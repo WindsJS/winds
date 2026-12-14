@@ -1,0 +1,32 @@
+<!-- every block kind -->
+@if (user) {
+  <p>Hi {user.name}</p>
+} @else if (guest) {
+  <p>Guest</p>
+} @else {
+  <a href="/login?next={route.path}">Log in</a>
+}
+
+@for ({ id, name } of users; index i; key id) {
+  <li class={{ odd: i % 2 }} {...rest}>{i}: {name}</li>
+}
+
+@switch (status) {
+  @case ('open') { <b>Open</b> }
+  @case ('done', 'closed') { <i>Closed</i> }
+  @default { <u>?</u> }
+}
+
+@await (load()) {
+  <p>Loading…</p>
+} @then (data) {
+  <pre>{JSON.stringify(data)}</pre>
+} @catch (err) {
+  <p>{err.message}</p>
+}
+
+<List items={rows}>
+  @snippet row(r: Row) { <td>{r.name}</td> }
+</List>
+@render row(rows[0])
+<p>{a > b ? '}' : `{${c}}`} email@example.com</p>

@@ -1,0 +1,8 @@
+<script>let x = 1</script>
+<div>
+  <p>unclosed
+</div>
+</span>
+@else { <p>stray</p> }
+@for (x in list; track x.id) { <i>{x}</i> }
+<b>}</b>

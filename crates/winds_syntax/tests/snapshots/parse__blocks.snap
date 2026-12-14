@@ -1,0 +1,43 @@
+---
+source: crates/winds_syntax/tests/parse.rs
+expression: "winds_syntax::dump(&doc, &src)"
+---
+comment
+@if (user)
+  <p>
+    text "Hi " {user.name}
+@else if (guest)
+  <p>
+    text "Guest"
+@else
+  <a href=["/login?next=" {route.path}]>
+    text "Log in"
+@for ({ id, name } of users; key id; index i)
+  <li class={{ odd: i % 2 }} {...rest}>
+    text {i} ": " {name}
+@switch (status)
+  @case ('open')
+    <b>
+      text "Open"
+  @case ('done' | 'closed')
+    <i>
+      text "Closed"
+  @default
+    <u>
+      text "?"
+@await (load())
+  <p>
+    text "Loading…"
+@then (data)
+  <pre>
+    text {JSON.stringify(data)}
+@catch (err)
+  <p>
+    text {err.message}
+<List items={rows}>
+  @snippet row(r: Row)
+    <td>
+      text {r.name}
+@render row(rows[0])
+<p>
+  text {a > b ? '}' : `{${c}}`} " email@example.com"

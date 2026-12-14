@@ -1,0 +1,10 @@
+{
+  "name": "winds-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "examples/*"],
+  "scripts": {
+    "build:native": "node scripts/build-native.js",
+    "test": "cargo test --workspace && bun test"
+  }
+}

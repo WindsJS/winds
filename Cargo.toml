@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+oxc = { version = "0.163", features = ["semantic", "transformer", "codegen", "ast_visit"] }
+napi = "3"
+napi-derive = "3"
+napi-build = "2"
+insta = "1"
+winds_syntax = { path = "crates/winds_syntax" }
+winds_compiler = { path = "crates/winds_compiler" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

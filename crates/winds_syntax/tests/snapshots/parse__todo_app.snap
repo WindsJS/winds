@@ -1,0 +1,22 @@
+---
+source: crates/winds_syntax/tests/parse.rs
+expression: "winds_syntax::dump(&doc, &src)"
+---
+decl prop @73
+decl prop? @94
+decl state @126
+decl state @151
+decl derived @167
+decl effect @310
+<h1>
+  text {title} " (" {left} ")"
+<form onsubmit.prevent={add}>
+  <input bind={text} placeholder="What next?">
+  <button disabled={!text}>
+    text "Add"
+@for (todo of todos; key todo.id)
+  <TodoItem {todo} ondone={onsave?.(todo)}>
+@empty
+  <p class="muted">
+    text "Nothing yet"
+style ".muted { opacity: .6 }"

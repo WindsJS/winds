@@ -1,0 +1,16 @@
+[package]
+name = "winds_napi"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+winds_compiler = { workspace = true }
+winds_syntax = { workspace = true }
+napi = { workspace = true }
+napi-derive = { workspace = true }
+
+[build-dependencies]
+napi-build = { workspace = true }

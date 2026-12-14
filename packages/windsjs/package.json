@@ -1,0 +1,21 @@
+{
+  "name": "windsjs",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": { "winds": "./src/cli.js" },
+  "exports": {
+    ".": "./src/runtime/index.ts",
+    "./internal": "./src/runtime/internal.ts",
+    "./vite": "./src/vite.js"
+  },
+  "dependencies": {
+    "alien-signals": "^3.2.1"
+  },
+  "peerDependencies": {
+    "vite": ">=8"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "vite": "^8.4.3"
+  }
+}

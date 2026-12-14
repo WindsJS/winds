@@ -1,0 +1,11 @@
+[package]
+name = "winds_compiler"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+winds_syntax = { workspace = true }
+oxc = { workspace = true }
+
+[dev-dependencies]
+insta = { workspace = true }

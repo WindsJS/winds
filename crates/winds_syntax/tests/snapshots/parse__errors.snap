@@ -1,0 +1,20 @@
+---
+source: crates/winds_syntax/tests/parse.rs
+expression: "winds_syntax::dump(&doc, &src)"
+---
+<script>
+  text "let x = 1"
+<div>
+  <p>
+    text "unclosed\n"
+@for ( of ; key x.id)
+  <i>
+    text {x}
+<b>
+W0217 Winds has no <script> tag @0..26
+W0201 <p> is not closed @36..37
+W0203 Unexpected closing tag </span> @54..61
+W0206 Unexpected @else @62..67
+W0210 Expected `item of list` in @for @91..112
+W0211 Use `key` instead of `track` @102..107
+W0204 Unexpected `}` @132..133

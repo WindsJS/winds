@@ -1,0 +1,206 @@
+# Winds language spec (v0)
+
+Winds is a compiled front-end framework. A `.winds` file holds one component (or one store). The Rust compiler turns it into plain JavaScript that clones DOM templates and updates them through fine-grained signals. There is no virtual DOM.
+
+Design rules: one way per task, a spec small enough to paste into any AI agent, and tooling that turns habits from other frameworks into Winds.
+
+## 1. File layout
+
+A component file has up to three parts, always in this order:
+
+1. **Logic**: TypeScript, no wrapper tag.
+2. **Markup**: HTML with `{expressions}` and `@` blocks.
+3. **Style**: one `<style>` block, scoped to the component.
+
+```winds
+prop name = 'world'
+state count = 0
+
+<button onclick={count++}>Hello {name}: {count}</button>
+
+<style>
+  button { font-weight: bold }
+</style>
+```
+
+The logic ends at the first line, outside any bracket, string or comment, that starts with `<` followed by a letter, `<!--`, or one of `@if @for @switch @await @snippet @render`. Markup therefore cannot start with bare text: put text inside an element.
+
+The file name is the component name: `TodoItem.winds` is `<TodoItem />`.
+
+## 2. Logic
+
+The logic is TypeScript plus four keywords. Everything else is plain TypeScript.
+
+| Keyword | Meaning |
+|---|---|
+| `prop name: T` | Required prop. |
+| `prop name = v` | Optional prop with a default value. |
+| `prop name?: T` | Optional prop without a default (`undefined`). |
+| `prop ...rest` | All attributes not declared as props. |
+| `state x = v` | Reactive state. Objects and arrays are deeply reactive: `list.push(x)` and `user.name = 'A'` update the page. |
+| `derived x = expr` | Read-only value computed from state and props. It is lazy and cached. |
+| `effect { … }` | Runs after the component is in the page, then again whenever state it read changes. `return () => …` inside it registers a cleanup that runs before the next run and on destroy. |
+
+- Props are reactive. Assigning to a prop changes it locally, unless the parent bound it with `bind:name={x}`, in which case the parent's value changes.
+- `prop` is only allowed at the top level. `state`, `derived` and `effect` also work inside functions, which makes reusable logic possible:
+  ```ts
+  function counter(start = 0) {
+    state n = start
+    return { get n() { return n }, inc() { n++ } }
+  }
+  ```
+- `untrack(() => expr)` reads state without subscribing to it.
+- `import` and `export` statements are module level. Any other code runs once per component instance.
+
+## 3. Markup
+
+### Text and expressions
+
+- `{expr}` inserts any expression as text. `null`, `undefined` and `false` print nothing.
+- Raw HTML is never inserted from text. Use the `innerHTML={html}` property when you trust the HTML.
+- Whitespace between tags that contains a line break is removed. Other runs of whitespace collapse to one space. `<pre>` and `<textarea>` keep their whitespace.
+- Comments use `<!-- -->` and are removed from the output.
+
+### Attributes
+
+| Form | Example |
+|---|---|
+| Static | `placeholder="What next?"` |
+| Expression | `disabled={!text}` |
+| Interpolated | `href="/users/{id}"` |
+| Shorthand | `{title}` is `title={title}` |
+| Spread | `{...rest}` |
+
+- `false`, `null` and `undefined` remove the attribute. `true` sets an empty boolean attribute.
+- `class` takes a string, an array or an object: `class={['btn', { active: on }]}`.
+- `style` takes a string or an object: `style={{ color, fontSize: size + 'px' }}`.
+- `ref={el}` assigns the DOM element to `el` (a `state` or a plain `let`).
+- `innerHTML`, `textContent`, `value`, `checked`, `selected`, `indeterminate` and `muted` are set as DOM properties.
+
+### Events
+
+`on<event>={handler}`, with the event name in lowercase, as in HTML.
+
+- A function name, a member like `cart.add`, or an arrow function is called with the event.
+- Anything else is a statement that runs when the event fires, with `event` in scope: `onclick={count++}`, `onclick={select(item)}`.
+- Modifiers chain after the name: `onsubmit.prevent={save}`, `onkeydown.enter={send}`.
+  - `.prevent .stop .once .self .capture .passive`
+  - Keys: `.enter .esc .space .tab .up .down .left .right`
+- `<window onresize={…} />` and `<document onvisibilitychange={…} />` listen globally, and stop when the component is destroyed.
+
+### Binding
+
+- `bind={x}` binds the element's natural value, decided by the element:
+  - text inputs, `<textarea>`, `<select>`: `value` (an array for `<select multiple>`);
+  - `type="number"` and `type="range"`: a number;
+  - `type="checkbox"`: `checked`, or a group when `x` is an array (the box's `value` is added or removed);
+  - `type="radio"`: a group (`x` becomes the checked box's `value`);
+  - `type="file"`: `files`.
+- `bind:prop={x}` binds any other property, such as `<dialog bind:open={show}>` or `<details bind:open={more}>`.
+- On a component, `bind:name={x}` makes the prop `name` two-way.
+
+The target of a binding must be assignable: a `state`, a prop, or a member such as `todo.done`.
+
+### Components
+
+- A PascalCase tag is a component. Components in `src/components/**` are imported automatically; their names must be unique across that folder.
+- A PascalCase variable (a prop, state or import) renders that component, and the page updates when it changes.
+- Children inside a component tag are rendered where the child writes `<slot />`. The content of `<slot>Fallback</slot>` shows when there are no children.
+- Snippets are named, reusable pieces of markup:
+  ```winds
+  <!-- parent -->
+  <List items={users}>
+    @snippet row(user) { <b>{user.name}</b> }
+  </List>
+
+  <!-- List.winds -->
+  prop items: User[]
+  prop row: Snippet<[User]>
+  <ul>
+    @for (item of items) { <li>@render row(item)</li> }
+  </ul>
+  ```
+  A `@snippet` written at the top level of the markup is local to the file and can be rendered with `@render` anywhere in it.
+
+## 4. Blocks
+
+```winds
+@if (user) { … } @else if (guest) { … } @else { … }
+
+@for (todo of todos; key todo.id; index i) { … } @empty { … }
+
+@switch (status) {
+  @case ('open') { … }
+  @case ('done', 'closed') { … }
+  @default { … }
+}
+
+@await (promise) { Loading… } @then (data) { … } @catch (err) { … }
+```
+
+- `@for` needs only `item of list`. `key` defaults to the item itself; give an id for lists of objects that get replaced. `index` names the position. `@empty` renders when the list is empty.
+- `@switch` compares with `===`. A `@case` can list several values.
+- `@await` shows its first part while the promise is pending. `@then` and `@catch` are optional.
+
+## 5. Stores
+
+A `.winds` file in `src/stores/` with no markup is a store. It is imported automatically under its file name.
+
+```winds
+// src/stores/cart.winds  → cart.items, cart.total, cart.add(item)
+state items: Item[] = []
+derived total = items.reduce((sum, i) => sum + i.price * i.qty, 0)
+function add(item: Item) { items.push(item) }
+```
+
+Everything at a store's top level is public. On the server each request gets its own instance (Phase 3).
+
+## 6. Pages and routing (Phase 3)
+
+```
+src/pages/index.winds           → /
+src/pages/users/[id].winds      → /users/:id   (receives prop id)
+src/pages/docs/[...path].winds  → /docs/*
+src/pages/_layout.winds         → wraps the pages of its folder; renders <slot />
+src/pages/_error.winds          → not found and errors
+```
+
+- `export async function load({ params, fetch })` returns props for the page. It runs on the server for the first request and in the browser on later navigation.
+- `<head>` in a page sets the title and meta tags.
+- `<a href="/internal">` links navigate without a reload.
+- Built-ins, imported automatically: `navigate(url)`, `route` (`.path`, `.params`, `.query`), `untrack`.
+
+Until Phase 3 lands, the app entry is `src/pages/index.winds`.
+
+## 7. Styles
+
+- `<style>` is scoped: selectors only match elements of this component. `:global(.x)` matches anywhere.
+- Tailwind v4 works through `src/app.css` containing `@import "tailwindcss";`. `src/app.css` is loaded automatically when it exists.
+
+## 8. Project layout
+
+```
+src/pages/        routes (Phase 3); src/pages/index.winds is the entry
+src/components/   components, auto-imported by file name
+src/stores/       stores, auto-imported by file name
+src/lib/          plain TypeScript, imported as ~/lib/…
+src/app.css       global CSS
+public/           static files
+AGENTS.md         instructions for AI agents
+```
+
+No config file is needed. `index.html` is generated when the project has none.
+
+## 9. Tooling
+
+- `winds dev`, `winds build`, `winds preview`: Vite 8 with the Winds plugin.
+- Phase 2: `winds check` (syntax, lint, format, types), `winds fmt`, `winds lint --fix`, `winds explain <code>`. Every command takes `--json`.
+- Diagnostics have a stable code (`W0001`…), an exact span, a message, a `help` line and, where possible, fix edits.
+
+## 10. Implementation notes (Phase 0 results)
+
+- **npm name.** `winds` is taken on npm. The package is `windsjs`; its CLI binary is still `winds`.
+- **Keyword desugar.** Keywords are replaced by text of the same length so TypeScript parsers see valid code at the original offsets: `state`→`let  `, `derived`→`const  `, `prop`→`let `, `effect`→six spaces (the block becomes a plain block; parsed with `allow_return_outside_function`). In a prop, `?` and `...` become spaces. A keyword only counts when it starts a statement and is followed on the same line by a name (or `{` for `effect`); `state in obj`, `prop as T` and similar stay plain identifiers.
+- **Formatter.** The `oxc_formatter` crate is an empty 0.0.0 placeholder, so the formatter (Phase 2) uses `dprint-plugin-typescript` for embedded TypeScript.
+- **CSS.** Scoping is a small selector rewriter in the compiler; it adds a `w-<hash>` class to every compound selector. Vite already minifies CSS, so lightningcss is not needed.
+- **Signals.** The runtime wraps `alien-signals` 3 (1.9 KB gzip).
