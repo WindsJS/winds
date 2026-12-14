@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // winds dev | build | preview run Vite with the Winds plugin; a vite.config file is optional.
-// winds check | explain use the compiler alone. --json prints machine-readable output.
+// winds check | fmt | explain use the compiler alone. --json prints machine-readable output.
 import { existsSync } from 'node:fs'
 
 const [cmd = 'dev', ...rest] = process.argv.slice(2)
@@ -23,11 +23,22 @@ if (cmd === 'dev' || cmd === 'build' || cmd === 'preview') {
     ;(await preview(config)).printUrls()
   }
 } else if (cmd === 'check') {
-  const { check, format } = await import('./check.js')
+  const { check, report } = await import('./check.js')
   try {
     const result = check(args.length ? args : ['.'])
-    console.log(json ? JSON.stringify(result.problems, null, 2) : format(result))
+    console.log(json ? JSON.stringify(result.problems, null, 2) : report(result))
     process.exitCode = result.problems.length ? 1 : 0
+  } catch (e) {
+    console.error(e.message)
+    process.exitCode = 2
+  }
+} else if (cmd === 'fmt') {
+  const { fmt, report } = await import('./fmt.js')
+  const verify = rest.includes('--check')
+  try {
+    const result = fmt(args.length ? args : ['.'], { write: !verify })
+    console.log(json ? JSON.stringify({ changed: result.changed, problems: result.problems }, null, 2) : report(result, verify))
+    process.exitCode = result.problems.length || (verify && result.changed.length) ? 1 : 0
   } catch (e) {
     console.error(e.message)
     process.exitCode = 2
@@ -41,6 +52,6 @@ if (cmd === 'dev' || cmd === 'build' || cmd === 'preview') {
   else console.error(code ? `Unknown code ${code}.` : 'Usage: winds explain <code>, for example winds explain W0304')
   process.exitCode = doc ? 0 : 1
 } else {
-  console.error(`Unknown command "${cmd}". Use: winds dev | build | preview | check [paths] | explain <code>`)
+  console.error(`Unknown command "${cmd}". Use: winds dev | build | preview | check [paths] | fmt [paths] [--check] | explain <code>`)
   process.exitCode = 1
 }

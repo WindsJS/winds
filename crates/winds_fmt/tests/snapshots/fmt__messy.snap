@@ -1,0 +1,37 @@
+---
+source: crates/winds_fmt/tests/fmt.rs
+expression: out
+---
+import { format } from '~/lib/format'
+prop items: string[]
+prop onpick?: (item: string) => void
+state query = ''
+derived shown = items.filter((i) => i.includes(query))
+function pick(item: string) {
+  onpick?.(item)
+  query = ''
+}
+effect {
+  console.log('query', format(query))
+}
+
+<div class="picker">
+  <input bind={query} placeholder="Search…" />
+  <ul>
+    @for (item of shown; key item) {
+      <li onclick={pick(item)}>{item}</li>
+    } @empty {
+      <li class="muted">No match for "{query}"</li>
+    }
+  </ul>
+</div>
+
+<style>
+  .picker {
+    display: flex;
+    flex-direction: column;
+  }
+  .muted {
+    opacity: 0.6;
+  }
+</style>

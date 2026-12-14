@@ -79,6 +79,22 @@ pub enum Node {
     Render(RenderTag),
 }
 
+impl Node {
+    pub fn span(&self) -> Span {
+        match self {
+            Node::Element(n) => n.span,
+            Node::Text(n) => n.span,
+            Node::Comment(span) => *span,
+            Node::If(n) => n.span,
+            Node::For(n) => n.span,
+            Node::Switch(n) => n.span,
+            Node::Await(n) => n.span,
+            Node::Snippet(n) => n.span,
+            Node::Render(n) => n.span,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct Element {
     pub span: Span,

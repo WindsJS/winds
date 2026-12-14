@@ -1,8 +1,33 @@
 // Project conventions shared by the Vite plugin and the CLI.
-import { readdirSync } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 export const norm = (p) => p.replaceAll('\\', '/')
+
+const SKIP = new Set(['node_modules', 'dist', 'target'])
+
+/** Every .winds file at or under `target`, skipping dependencies, build output and dot folders. */
+export function files(target) {
+  if (!existsSync(target)) throw new Error(`No such file or folder: ${target}`)
+  if (!statSync(target).isDirectory()) return [target]
+  return readdirSync(target, { withFileTypes: true })
+    .filter((e) => !e.name.startsWith('.') && !SKIP.has(e.name))
+    .flatMap((e) => {
+      const p = path.join(target, e.name)
+      return e.isDirectory() ? files(p) : e.name.endsWith('.winds') ? [p] : []
+    })
+}
+
+/** A diagnostic from the addon as a problem in `file`, with 1-based lines and columns. */
+export function problem(file, d) {
+  const at = { file: norm(path.relative(process.cwd(), file)), line: d.line, column: d.column + 1 }
+  return { ...at, code: d.code, message: d.message, ...(d.help ? { help: d.help } : {}) }
+}
+
+/** A problem as text: `file:line:column code message`, its help below it. */
+export const describe = (p) => `${p.file}:${p.line}:${p.column} ${p.code} ${p.message}${p.help ? `\n  help: ${p.help}` : ''}`
+
+export const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 /** Component name → import path, for every .winds file under `root`/src/components. */
 export function findComponents(root) {

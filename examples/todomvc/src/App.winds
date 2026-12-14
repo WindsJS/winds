@@ -4,7 +4,11 @@ state todos: Todo[] = JSON.parse(localStorage.getItem('todos-winds') ?? '[]')
 state filter = 'all'
 state title = ''
 derived active = todos.filter((t) => !t.done)
-derived shown = filter === 'active' ? active : filter === 'completed' ? todos.filter((t) => t.done) : todos
+derived shown = filter === 'active'
+  ? active
+  : filter === 'completed'
+  ? todos.filter((t) => t.done)
+  : todos
 
 function add() {
   const text = title.trim()
@@ -26,17 +30,31 @@ function route() {
 }
 
 route()
-effect { localStorage.setItem('todos-winds', JSON.stringify(todos)) }
+effect {
+  localStorage.setItem('todos-winds', JSON.stringify(todos))
+}
 
 <window onhashchange={route()} />
 <section class="todoapp">
   <header>
     <h1>todos</h1>
-    <input class="new-todo" placeholder="What needs to be done?" autofocus bind={title} onkeydown.enter={add()} />
+    <input
+      class="new-todo"
+      placeholder="What needs to be done?"
+      autofocus
+      bind={title}
+      onkeydown.enter={add()}
+    />
   </header>
   @if (todos.length) {
     <main>
-      <input id="toggle-all" class="toggle-all" type="checkbox" checked={!active.length} onchange={toggleAll} />
+      <input
+        id="toggle-all"
+        class="toggle-all"
+        type="checkbox"
+        checked={!active.length}
+        onchange={toggleAll}
+      />
       <label for="toggle-all">Mark all as complete</label>
       <ul class="todo-list">
         @for (todo of shown; key todo.id) {
@@ -45,7 +63,9 @@ effect { localStorage.setItem('todos-winds', JSON.stringify(todos)) }
       </ul>
     </main>
     <footer>
-      <span class="todo-count"><strong>{active.length}</strong> {active.length === 1 ? 'item' : 'items'} left</span>
+      <span class="todo-count">
+        <strong>{active.length}</strong> {active.length === 1 ? 'item' : 'items'} left
+      </span>
       <ul class="filters">
         <li><a href="#/" class={{ selected: filter === 'all' }}>All</a></li>
         <li><a href="#/active" class={{ selected: filter === 'active' }}>Active</a></li>
@@ -59,17 +79,85 @@ effect { localStorage.setItem('todos-winds', JSON.stringify(todos)) }
 </section>
 
 <style>
-  :global(body) { font: 14px/1.4 system-ui, sans-serif; background: #f5f5f5; color: #111; margin: 0 }
-  .todoapp { max-width: 550px; margin: 2rem auto; background: #fff; box-shadow: 0 2px 8px #0002 }
-  h1 { margin: 0; padding: 1rem; font-size: 3rem; font-weight: 200; text-align: center; color: #b83f45 }
-  .new-todo { box-sizing: border-box; width: 100%; padding: 1rem 1rem 1rem 3.5rem; font: inherit; font-size: 1.4rem; border: 0; border-top: 1px solid #eee }
-  main { position: relative; border-top: 1px solid #e6e6e6 }
-  .toggle-all { position: absolute; top: -3.2rem; left: 1rem; width: 1.4rem; height: 1.4rem }
-  label[for='toggle-all'] { display: none }
-  .todo-list { margin: 0; padding: 0; list-style: none }
-  footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem 1rem; color: #777; border-top: 1px solid #e6e6e6 }
-  .filters { display: flex; gap: .3rem; margin: 0; padding: 0; list-style: none }
-  .filters a { padding: .1rem .5rem; color: inherit; text-decoration: none; border: 1px solid transparent; border-radius: 3px }
-  .filters a.selected { border-color: #b83f4533 }
-  .clear-completed { font: inherit; color: inherit; background: none; border: 0; cursor: pointer }
+  :global(body) {
+    font: 14px/1.4 system-ui, sans-serif;
+    background: #f5f5f5;
+    color: #111;
+    margin: 0;
+  }
+  .todoapp {
+    max-width: 550px;
+    margin: 2rem auto;
+    background: #fff;
+    box-shadow: 0 2px 8px #0002;
+  }
+  h1 {
+    margin: 0;
+    padding: 1rem;
+    font-size: 3rem;
+    font-weight: 200;
+    text-align: center;
+    color: #b83f45;
+  }
+  .new-todo {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 1rem 1rem 1rem 3.5rem;
+    font: inherit;
+    font-size: 1.4rem;
+    border: 0;
+    border-top: 1px solid #eee;
+  }
+  main {
+    position: relative;
+    border-top: 1px solid #e6e6e6;
+  }
+  .toggle-all {
+    position: absolute;
+    top: -3.2rem;
+    left: 1rem;
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+  label[for="toggle-all"] {
+    display: none;
+  }
+  .todo-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem 1rem;
+    color: #777;
+    border-top: 1px solid #e6e6e6;
+  }
+  .filters {
+    display: flex;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .filters a {
+    padding: 0.1rem 0.5rem;
+    color: inherit;
+    text-decoration: none;
+    border: 1px solid transparent;
+    border-radius: 3px;
+  }
+  .filters a.selected {
+    border-color: #b83f4533;
+  }
+  .clear-completed {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
 </style>

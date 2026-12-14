@@ -5,5 +5,8 @@ derived double = count * 2
 <p>Double: {double}</p>
 
 <style>
-  button { font: inherit; padding: .5rem 1rem }
+  button {
+    font: inherit;
+    padding: 0.5rem 1rem;
+  }
 </style>

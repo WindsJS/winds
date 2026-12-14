@@ -17,7 +17,7 @@ Fix the code at that place. Winds adds only `prop`, `state`, `derived` and `effe
 
 ## W0002: Internal compiler error
 
-The compiler produced code that it cannot read back. This is a bug in Winds, not in your file.
+The compiler produced code that it cannot read back, or the formatter produced a file that would not compile to the same page. This is a bug in Winds, not in your file. `winds fmt` leaves such a file as it is.
 
 Please report it with the file that caused it.
 

@@ -7,13 +7,18 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace.dependencies]
-oxc = { version = "0.163", features = ["semantic", "transformer", "codegen", "ast_visit"] }
+# oxc follows dprint-plugin-typescript, so the addon carries one copy of the parser.
+oxc = { version = "0.160", features = ["semantic", "transformer", "codegen", "ast_visit"] }
+dprint-plugin-typescript = "0.104"
+malva = "0.16"
+unicode-width = "0.2"
 napi = "3"
 napi-derive = "3"
 napi-build = "2"
 insta = "1"
 winds_syntax = { path = "crates/winds_syntax" }
 winds_compiler = { path = "crates/winds_compiler" }
+winds_fmt = { path = "crates/winds_fmt" }
 
 [profile.release]
 lto = true

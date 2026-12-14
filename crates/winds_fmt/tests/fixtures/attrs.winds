@@ -1,0 +1,10 @@
+prop ...rest
+state el: HTMLElement | undefined
+state open = false
+
+<section class={{open, wide:true}} style="color: red" data-x='say "hi"' title="a {open} b" {...rest} ref={el} hidden>
+  <input type="checkbox" bind={open} disabled />
+  <img src="/logo.svg" alt="Logo">
+  <Card title="A card with a title that is long enough" subtitle="and a subtitle that pushes it past" onclose={() => open = false} />
+  <a href=/home>Home</a>
+</section>

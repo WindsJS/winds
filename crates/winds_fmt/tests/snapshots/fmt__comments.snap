@@ -1,0 +1,28 @@
+---
+source: crates/winds_fmt/tests/fmt.rs
+expression: out
+---
+// A counter with comments everywhere.
+import { tick } from '~/lib/tick' // keep
+
+/** The start value. */
+prop start = 0
+state n = start // current
+
+/* block */
+function inc() {
+  n++ // bump
+}
+
+<!-- header -->
+<h1>Count</h1>
+<!-- the button -->
+<button onclick={inc}>+</button>
+
+<!-- footer -->
+@switch (n) {
+  @case (0) {
+    <p>zero</p>
+  }
+  <!-- trailing comment -->
+}

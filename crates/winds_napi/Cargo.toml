@@ -8,6 +8,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 winds_compiler = { workspace = true }
+winds_fmt = { workspace = true }
 winds_syntax = { workspace = true }
 napi = { workspace = true }
 napi-derive = { workspace = true }

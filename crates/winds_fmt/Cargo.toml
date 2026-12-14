@@ -1,0 +1,15 @@
+[package]
+name = "winds_fmt"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+winds_syntax = { workspace = true }
+oxc = { workspace = true }
+dprint-plugin-typescript = { workspace = true }
+malva = { workspace = true }
+unicode-width = { workspace = true }
+
+[dev-dependencies]
+insta = { workspace = true }
+winds_compiler = { workspace = true }

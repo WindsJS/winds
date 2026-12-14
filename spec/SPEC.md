@@ -198,14 +198,16 @@ No config file is needed: without a `vite.config`, the `winds` CLI runs Vite wit
 - `winds dev`, `winds build`, `winds preview`: Vite 8 with the Winds plugin.
 - `winds check [paths]` compiles every `.winds` file under the paths (default: the current folder) and lists each problem as `file:line:column code message` with its help line. It exits with 1 when there are problems. `--json` prints an array of `{ file, line, column, code, message, help }` instead; lines and columns start at 1.
 - `winds explain <code>` prints the documentation of a diagnostic code from `spec/ERRORS.md`.
-- Phase 2: `winds fmt` and `winds lint --fix`, which `winds check` will also run, as it will the type checker. Every command takes `--json`.
+- `winds fmt [paths]` formats every `.winds` file under the paths in place. `--check` changes nothing and exits with 1 when a file is not formatted. A file with syntax errors is left as it is and its errors are listed. `--json` prints `{ changed, problems }`.
+- The format has no options: 2-space indent, 100 columns, single quotes and no semicolons in TypeScript. Logic, markup and `<style>` come in that order, a blank line apart. dprint formats the TypeScript and malva the CSS. In markup, the formatter changes only whitespace that renders the same, so a formatted file compiles to the same code; it keeps blank lines between nodes and breaks an element over lines when it is too long or the source broke it.
+- Phase 2: `winds lint --fix`, which `winds check` will also run, as it will `winds fmt --check` and the type checker. Every command takes `--json`.
 - Diagnostics have a stable code (`W0001`…), an exact span, a message, a `help` line and, where possible, fix edits.
 
 ## 10. Implementation notes (Phase 0 results)
 
 - **npm name.** `winds` is taken on npm. The package is `windsjs`; its CLI binary is still `winds`.
 - **Keyword desugar.** Keywords are replaced by text of the same length so TypeScript parsers see valid code at the original offsets: `state`→`let  `, `derived`→`let    `, `prop`→`let `, `effect`→six spaces (the block becomes a plain block; parsed with `allow_return_outside_function`). In a prop, `?` and `...` become spaces. A keyword only counts when it starts a statement and is followed on the same line by a name (or `{` for `effect`); `state in obj`, `prop as T` and similar stay plain identifiers.
-- **Formatter.** The `oxc_formatter` crate is an empty 0.0.0 placeholder, so the formatter (Phase 2) uses `dprint-plugin-typescript` for embedded TypeScript.
+- **Formatter.** The `oxc_formatter` crate is an empty 0.0.0 placeholder, so the formatter uses `dprint-plugin-typescript` for TypeScript and `malva` for CSS. oxc follows the version dprint uses, so the addon holds one copy of the parser. Before it writes, the formatter parses its output and checks that the tree, the text and every space that renders are the same; otherwise it reports W0002 and leaves the file alone.
 - **CSS.** Scoping is a small selector rewriter in the compiler; it adds a `w-<hash>` class to every compound selector. Vite already minifies CSS, so lightningcss is not needed.
 - **Signals.** The runtime wraps `alien-signals` 3 (1.9 KB gzip).
 - **Native addon.** `winds_napi` (napi-rs 3) builds with MSVC on Windows and loads in Node 26 and Bun 1.4. `bun run build:native` copies it to `packages/windsjs/native/winds.<platform>-<arch>.node`.

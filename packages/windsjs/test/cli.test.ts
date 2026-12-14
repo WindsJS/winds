@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -43,6 +43,32 @@ test('winds check reports each problem with its place and help', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('winds fmt formats files in place, and --check lists the ones it would change', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'winds-fmt-'))
+  try {
+    const app = path.join(dir, 'App.winds')
+    const broken = path.join(dir, 'Broken.winds')
+    writeFileSync(app, 'state n=0\n<button onclick={n++}>  +1  </button>\n')
+    writeFileSync(broken, '<p>{n}\n')
+
+    const check = winds(['fmt', '--check', '--json'], dir)
+    expect(JSON.parse(check.out)).toMatchObject({ changed: ['App.winds'], problems: [{ file: 'Broken.winds', code: 'W0201' }] })
+    expect(check.code).toBe(1)
+    expect(readFileSync(app, 'utf8')).toBe('state n=0\n<button onclick={n++}>  +1  </button>\n')
+
+    expect(winds(['fmt', 'App.winds'], dir).out).toContain('Formatted 1 of 1 file.')
+    expect(readFileSync(app, 'utf8')).toBe('state n = 0\n\n<button onclick={n++}>+1</button>\n')
+    expect(readFileSync(broken, 'utf8')).toBe('<p>{n}\n')
+    expect(winds(['fmt', '--check', 'App.winds'], dir).code).toBe(0)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('winds fmt --check passes on the examples', () => {
+  expect(winds(['fmt', '--check', 'examples']).code).toBe(0)
 })
 
 test('winds explain prints the documentation of a code', () => {

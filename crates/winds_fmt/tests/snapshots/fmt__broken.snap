@@ -1,0 +1,5 @@
+---
+source: crates/winds_fmt/tests/fmt.rs
+expression: out
+---
+W0201 <p> is not closed

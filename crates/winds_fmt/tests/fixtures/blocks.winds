@@ -1,0 +1,21 @@
+state user: { name: string } | null = null
+state tags: string[] = []
+state status = 'open'
+state promise = fetch('/api')
+
+@if (user) {<p>Hi {user.name}</p>} @else if (tags.length) {
+  <p>Tags</p>
+} @else {<p>Nobody</p>}
+@for (tag of tags; index i; key tag) { <span>{i}: {tag}</span> }
+@switch (status) {
+  <!-- open first -->
+  @case ('open') { <p>Open</p> }
+
+  @case ('done','closed') { <p>Done</p> }
+  @default { <p>?</p> }
+}
+@await (promise) { <p>Loading…</p> } @then (res) { <p>{res.status}</p> } @catch { <p>Failed</p> }
+@snippet row(tag:string, i:number) { <li>{i}. {tag}</li> }
+<ul>
+  @for (tag of tags; index i) { @render row(tag, i) }
+</ul>

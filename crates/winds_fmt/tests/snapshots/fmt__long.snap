@@ -1,0 +1,61 @@
+---
+source: crates/winds_fmt/tests/fmt.rs
+expression: out
+---
+state items: { id: number; name: string; done: boolean }[] = []
+state filter = 'all'
+state veryLongVariableNameForTheSelectedItem = 0
+
+<p>
+  Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut
+  labore et dolore magna aliqua.
+</p>
+<p>
+  Read <a href="/docs/getting-started">the getting started guide</a> and then <b>the reference</b>,
+  which covers every block and attribute.
+</p>
+<p>
+  Start
+  <span>a span whose content is long enough that it cannot sit on one line with the rest</span> end
+</p>
+<button
+  onclick={() => {
+    items = []
+    filter = 'all'
+  }}
+>
+  Clear
+</button>
+<li
+  class={
+    filter === 'all'
+      ? 'selected and-a-long-class-name another-class'
+      : 'not-selected yet-another-class-name'
+  }
+>
+  All
+</li>
+<p>
+  {
+    veryLongVariableNameForTheSelectedItem // the index
+  }
+</p>
+@if (
+  items.length > 0 && filter !== 'all' &&
+  veryLongVariableNameForTheSelectedItem < items.length
+) {
+  <p>Filtered</p>
+}
+<ul>
+  @for (item of items.filter((
+    i,
+  ) => (filter === 'done' ? i.done : filter === 'open' ? !i.done : true)); key item.id) {
+    <li>{item.name}</li>
+  }
+</ul>
+<pre>{`line one
+  line two`}</pre>
+<p>
+  {items.map((i) => `${i.name}
+`).join('')}
+</p>

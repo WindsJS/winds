@@ -32,28 +32,44 @@ pub fn compile(source: String, filename: String, auto_imports: Option<HashMap<St
     let auto_imports = auto_imports.unwrap_or_default();
     let opts = winds_compiler::Options { filename: &filename, auto_imports: &auto_imports };
     let out = winds_compiler::compile(&source, &opts);
-    let diagnostics = out
-        .diagnostics
-        .into_iter()
-        .map(|d| {
-            let mut at = (d.span.start as usize).min(source.len());
-            while !source.is_char_boundary(at) {
-                at -= 1;
-            }
-            let before = &source[..at];
-            let line_start = before.rfind('\n').map_or(0, |i| i + 1);
-            Diagnostic {
-                code: d.code.to_string(),
-                message: d.message,
-                help: d.help,
-                line: before.matches('\n').count() as u32 + 1,
-                column: before[line_start..].encode_utf16().count() as u32,
-                start: d.span.start,
-                end: d.span.end,
-            }
-        })
-        .collect();
+    let diagnostics = out.diagnostics.into_iter().map(|d| diagnostic(&source, d)).collect();
     Output { js: out.js, css: out.css, diagnostics }
+}
+
+#[napi(object)]
+pub struct Formatted {
+    /// The formatted source, absent when the file has errors.
+    pub code: Option<String>,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// Formats one `.winds` file. A file with errors gets diagnostics instead, and stays as it is.
+#[napi(catch_unwind)]
+pub fn format(source: String) -> Formatted {
+    match winds_fmt::format(&source) {
+        Ok(code) => Formatted { code: Some(code), diagnostics: Vec::new() },
+        Err(diags) => {
+            Formatted { code: None, diagnostics: diags.into_iter().map(|d| diagnostic(&source, d)).collect() }
+        }
+    }
+}
+
+fn diagnostic(source: &str, d: winds_syntax::Diagnostic) -> Diagnostic {
+    let mut at = (d.span.start as usize).min(source.len());
+    while !source.is_char_boundary(at) {
+        at -= 1;
+    }
+    let before = &source[..at];
+    let line_start = before.rfind('\n').map_or(0, |i| i + 1);
+    Diagnostic {
+        code: d.code.to_string(),
+        message: d.message,
+        help: d.help,
+        line: before.matches('\n').count() as u32 + 1,
+        column: before[line_start..].encode_utf16().count() as u32,
+        start: d.span.start,
+        end: d.span.end,
+    }
 }
 
 /// The documentation of a diagnostic code from `spec/ERRORS.md`, for `winds explain`.

@@ -1,0 +1,20 @@
+state name = 'World'
+state count = 0
+
+<p>Hello, {name}! You clicked <b>{count}</b> times.</p>
+<p>
+  A long paragraph of text that goes on and on, well past the line width of one hundred columns, so the formatter has to wrap it.
+
+
+  A second paragraph after a blank line.
+</p>
+<p>Tight<b>bold</b>text and <i>spaced</i> text</p>
+<span> padded </span>
+<pre>
+  keep   this
+    as is
+</pre>
+<textarea>  raw  </textarea>
+<!-- a comment -->
+<button onclick={count++}>+1</button>
+<p>{count > 10 ? 'Many clicks, more than anyone would expect from a person with a mouse' : 'A few clicks'}</p>
