@@ -21,6 +21,7 @@ mod print;
 mod reactive;
 mod template;
 
+pub use diagnostics::explain;
 use module::Module;
 use template::Gen;
 

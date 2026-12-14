@@ -1,23 +1,46 @@
 #!/usr/bin/env node
-// winds dev | build | preview: Vite with the Winds plugin. A vite.config file is optional.
+// winds dev | build | preview run Vite with the Winds plugin; a vite.config file is optional.
+// winds check | explain use the compiler alone. --json prints machine-readable output.
 import { existsSync } from 'node:fs'
-import { build, createServer, preview } from 'vite'
-import winds from './vite.js'
 
-const cmd = process.argv[2] ?? 'dev'
-const own = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'].some((ext) => existsSync(`vite.config.${ext}`))
-const config = own ? {} : { configFile: false, plugins: [winds()] }
+const [cmd = 'dev', ...rest] = process.argv.slice(2)
+const json = rest.includes('--json')
+const args = rest.filter((a) => !a.startsWith('--'))
 
-if (cmd === 'dev') {
-  const server = await createServer(config)
-  await server.listen()
-  server.printUrls()
-  server.bindCLIShortcuts({ print: true })
-} else if (cmd === 'build') {
-  await build(config)
-} else if (cmd === 'preview') {
-  ;(await preview(config)).printUrls()
+if (cmd === 'dev' || cmd === 'build' || cmd === 'preview') {
+  const { build, createServer, preview } = await import('vite')
+  const { default: winds } = await import('./vite.js')
+  const own = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'].some((ext) => existsSync(`vite.config.${ext}`))
+  const config = own ? {} : { configFile: false, plugins: [winds()] }
+  if (cmd === 'dev') {
+    const server = await createServer(config)
+    await server.listen()
+    server.printUrls()
+    server.bindCLIShortcuts({ print: true })
+  } else if (cmd === 'build') {
+    await build(config)
+  } else {
+    ;(await preview(config)).printUrls()
+  }
+} else if (cmd === 'check') {
+  const { check, format } = await import('./check.js')
+  try {
+    const result = check(args.length ? args : ['.'])
+    console.log(json ? JSON.stringify(result.problems, null, 2) : format(result))
+    process.exitCode = result.problems.length ? 1 : 0
+  } catch (e) {
+    console.error(e.message)
+    process.exitCode = 2
+  }
+} else if (cmd === 'explain') {
+  const { explain } = await import('./native.js')
+  const code = (args[0] ?? '').toUpperCase()
+  const doc = explain(code)
+  if (json) console.log(JSON.stringify(doc ? { code, doc } : null))
+  else if (doc) console.log(doc)
+  else console.error(code ? `Unknown code ${code}.` : 'Usage: winds explain <code>, for example winds explain W0304')
+  process.exitCode = doc ? 0 : 1
 } else {
-  console.error(`Unknown command "${cmd}". Use: winds dev | build | preview`)
-  process.exit(1)
+  console.error(`Unknown command "${cmd}". Use: winds dev | build | preview | check [paths] | explain <code>`)
+  process.exitCode = 1
 }

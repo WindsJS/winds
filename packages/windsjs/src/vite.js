@@ -1,10 +1,10 @@
 // Vite plugin: compiles .winds files, serves their scoped CSS and auto-imports src/components/**.
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { compile } from './native.js'
+import { findComponents, norm } from './project.js'
 
 const STYLE = '?winds&type=style&lang.css'
-const norm = (p) => p.replaceAll('\\', '/')
 
 /** @returns {import('vite').Plugin} */
 export default function winds() {
@@ -15,19 +15,7 @@ export default function winds() {
   const styles = new Map()
 
   const scan = () => {
-    components = {}
-    const dir = path.join(root, 'src/components')
-    let files = []
-    try {
-      files = readdirSync(dir, { recursive: true })
-    } catch {}
-    for (const f of files) {
-      if (!f.endsWith('.winds')) continue
-      const name = path.basename(f, '.winds')
-      const url = '/src/components/' + norm(f)
-      if (components[name]) console.warn(`[winds] Two components named ${name}: ${components[name]} and ${url}`)
-      components[name] = url
-    }
+    components = findComponents(root)
   }
 
   const run = (code, file) => compile(code, norm(path.relative(root, file)), components)

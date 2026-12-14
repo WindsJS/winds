@@ -55,3 +55,9 @@ pub fn compile(source: String, filename: String, auto_imports: Option<HashMap<St
         .collect();
     Output { js: out.js, css: out.css, diagnostics }
 }
+
+/// The documentation of a diagnostic code from `spec/ERRORS.md`, for `winds explain`.
+#[napi]
+pub fn explain(code: String) -> Option<String> {
+    winds_compiler::explain(&code).map(str::to_string)
+}

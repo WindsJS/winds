@@ -196,7 +196,9 @@ No config file is needed: without a `vite.config`, the `winds` CLI runs Vite wit
 ## 9. Tooling
 
 - `winds dev`, `winds build`, `winds preview`: Vite 8 with the Winds plugin.
-- Phase 2: `winds check` (syntax, lint, format, types), `winds fmt`, `winds lint --fix`, `winds explain <code>`. Every command takes `--json`.
+- `winds check [paths]` compiles every `.winds` file under the paths (default: the current folder) and lists each problem as `file:line:column code message` with its help line. It exits with 1 when there are problems. `--json` prints an array of `{ file, line, column, code, message, help }` instead; lines and columns start at 1.
+- `winds explain <code>` prints the documentation of a diagnostic code from `spec/ERRORS.md`.
+- Phase 2: `winds fmt` and `winds lint --fix`, which `winds check` will also run, as it will the type checker. Every command takes `--json`.
 - Diagnostics have a stable code (`W0001`…), an exact span, a message, a `help` line and, where possible, fix edits.
 
 ## 10. Implementation notes (Phase 0 results)

@@ -11,3 +11,6 @@ try {
 
 /** @type {(source: string, filename: string, autoImports?: Record<string, string>) => { js: string, css?: string, diagnostics: Array<{ code: string, message: string, help?: string, line: number, column: number, start: number, end: number }> }} */
 export const compile = native.compile
+
+/** The documentation of a diagnostic code such as `W0304`, or null for an unknown code. @type {(code: string) => string | null} */
+export const explain = native.explain

@@ -29,7 +29,7 @@ Then read the `.snap` diff line by line: it is the review of your change. A new 
 
 ## Diagnostics
 
-Each user-facing error has a stable code, a span on the source that caused it, and a `help` line that says what to write instead. The code ranges are:
+Each user-facing error has a stable code, a span on the source that caused it, and a `help` line that says what to write instead. Each code has a section in `spec/ERRORS.md`, which `winds explain` prints; a test fails when a code has none. The code ranges are:
 
 | Range | Area |
 |---|---|
