@@ -19,6 +19,7 @@ insta = "1"
 winds_syntax = { path = "crates/winds_syntax" }
 winds_compiler = { path = "crates/winds_compiler" }
 winds_fmt = { path = "crates/winds_fmt" }
+winds_lint = { path = "crates/winds_lint" }
 
 [profile.release]
 lto = true

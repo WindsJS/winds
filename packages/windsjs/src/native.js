@@ -9,11 +9,19 @@ try {
   throw new Error(`Winds compiler addon not found (${file}). Run \`bun run build:native\` in the repo root.`, { cause: e })
 }
 
-/** @type {(source: string, filename: string, autoImports?: Record<string, string>) => { js: string, css?: string, diagnostics: Array<{ code: string, message: string, help?: string, line: number, column: number, start: number, end: number }> }} */
+/** @typedef {{ code: string, message: string, help?: string, line: number, column: number, start: number, end: number, fixable: boolean }} Diagnostic */
+
+/** @type {(source: string, filename: string, autoImports?: Record<string, string>) => { js: string, css?: string, diagnostics: Diagnostic[] }} */
 export const compile = native.compile
 
-/** The formatted file, or no code and the diagnostics that keep it from being formatted. @type {(source: string) => { code?: string, diagnostics: Array<{ code: string, message: string, help?: string, line: number, column: number, start: number, end: number }> }} */
+/** The formatted file, or no code and the diagnostics that keep it from being formatted. @type {(source: string) => { code?: string, diagnostics: Diagnostic[] }} */
 export const format = native.format
+
+/** Everything wrong with one file: syntax, compiler checks, lint rules and formatting. @type {(source: string, filename: string, autoImports?: Record<string, string>) => Diagnostic[]} */
+export const check = native.check
+
+/** The file with every safe fix applied and formatted, and the problems left in it. @type {(source: string, filename: string, autoImports?: Record<string, string>) => { code: string, diagnostics: Diagnostic[] }} */
+export const fix = native.fix
 
 /** The documentation of a diagnostic code such as `W0304`, or null for an unknown code. @type {(code: string) => string | null} */
 export const explain = native.explain

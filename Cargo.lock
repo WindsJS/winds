@@ -1661,6 +1661,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "winds_lint"
+version = "0.1.0"
+dependencies = [
+ "insta",
+ "oxc",
+ "winds_compiler",
+ "winds_fmt",
+ "winds_syntax",
+]
+
+[[package]]
 name = "winds_napi"
 version = "0.1.0"
 dependencies = [
@@ -1669,6 +1680,7 @@ dependencies = [
  "napi-derive",
  "winds_compiler",
  "winds_fmt",
+ "winds_lint",
  "winds_syntax",
 ]
 

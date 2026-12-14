@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // winds dev | build | preview run Vite with the Winds plugin; a vite.config file is optional.
-// winds check | fmt | explain use the compiler alone. --json prints machine-readable output.
+// winds check [--fix] | fmt | explain use the compiler alone. --json prints machine-readable output.
 import { existsSync } from 'node:fs'
 
 const [cmd = 'dev', ...rest] = process.argv.slice(2)
@@ -25,7 +25,7 @@ if (cmd === 'dev' || cmd === 'build' || cmd === 'preview') {
 } else if (cmd === 'check') {
   const { check, report } = await import('./check.js')
   try {
-    const result = check(args.length ? args : ['.'])
+    const result = check(args.length ? args : ['.'], { fix: rest.includes('--fix') })
     console.log(json ? JSON.stringify(result.problems, null, 2) : report(result))
     process.exitCode = result.problems.length ? 1 : 0
   } catch (e) {
@@ -52,6 +52,6 @@ if (cmd === 'dev' || cmd === 'build' || cmd === 'preview') {
   else console.error(code ? `Unknown code ${code}.` : 'Usage: winds explain <code>, for example winds explain W0304')
   process.exitCode = doc ? 0 : 1
 } else {
-  console.error(`Unknown command "${cmd}". Use: winds dev | build | preview | check [paths] | fmt [paths] [--check] | explain <code>`)
+  console.error(`Unknown command "${cmd}". Use: winds dev | build | preview | check [paths] [--fix] | fmt [paths] [--check] | explain <code>`)
   process.exitCode = 1
 }

@@ -155,8 +155,8 @@ public/           static files
 
 `mount` comes from `windsjs`. `winds dev`, `winds build` and `winds preview` run Vite with the Winds plugin; a `vite.config` is optional.
 
-Planned, not built yet: stores (`src/stores/`), file-based routing (`src/pages/`, `load()`, `<head>`), SSR and static export, `winds lint --fix`.
+Planned, not built yet: stores (`src/stores/`), file-based routing (`src/pages/`, `load()`, `<head>`), SSR and static export.
 
 ## Errors
 
-Each error has a code `W####`, the exact place, and a `help` line that says what to write instead. Apply the help. `winds check --json` lists every problem in the project; `winds explain W0304` explains one code. Run `winds fmt` after editing: the format has no options.
+Each error has a code `W####`, the exact place, and a `help` line that says what to write instead. Apply the help. `winds check --json` lists every problem in the project; `winds check --fix` rewrites the habits above and formats the files; `winds explain W0304` explains one code. Run `winds fmt` after editing: the format has no options.

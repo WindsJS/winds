@@ -25,13 +25,14 @@ effect {
 
 <li class={{ completed: todo.done, editing }}>
   <div class="view">
-    <input class="toggle" type="checkbox" bind={todo.done} />
+    <input class="toggle" type="checkbox" bind={todo.done} aria-label="Done" />
     <label ondblclick={edit()}>{todo.title}</label>
-    <button class="destroy" onclick={onremove()} />
+    <button class="destroy" onclick={onremove()} aria-label="Delete" />
   </div>
   @if (editing) {
     <input
       class="edit"
+      aria-label="Edit todo"
       ref={field}
       bind={draft}
       onkeydown.enter={save()}

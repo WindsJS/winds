@@ -1,0 +1,13 @@
+---
+source: crates/winds_lint/tests/lint.rs
+expression: snap
+---
+W0210 Expected `item of list` in @for [fix] `x in items; track x`
+W0211 Use `key` instead of `track` [fix] `track`
+--- fixed
+const items = [1, 2]
+
+@for (x of items; key x) {
+  <p>{x}</p>
+}
+--- left

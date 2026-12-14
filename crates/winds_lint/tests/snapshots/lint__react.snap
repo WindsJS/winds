@@ -1,0 +1,62 @@
+---
+source: crates/winds_lint/tests/lint.rs
+expression: snap
+---
+W0411 Winds has no `useState` [fix] `const [count, setCount] = useState(0)`
+W0411 Winds has no `useState` [fix] `const [name, setName] = useState<string>('')`
+W0411 Winds has no `useMemo` [fix] `const double = useMemo(() => count * 2, [count])`
+W0411 Winds has no `useRef` [fix] `const input = useRef<HTMLInputElement>(null)`
+W0411 Winds has no `useCallback` [fix] `const reset = useCallback(() => setCount(0), [])`
+W0411 Winds has no `useEffect` [fix] `useEffect(() => {`
+W0411 Winds has no `useEffect` [fix] `useEffect(() => {`
+W0408 Winds has no fragments [fix] `<>`
+W0402 Use `class`, not `className` [fix] `className`
+W0403 Write `onclick={…}`, not `onClick` [fix] `onClick={bump}`
+W0402 Use `for`, not `htmlFor` [fix] `htmlFor`
+W0417 <input> has no label `input`
+W0403 Write `oninput={…}`, not `onInput` [fix] `onInput={(e) => setName(e.currentTarget.value)}`
+W0408 Winds markup is not JSX [fix] `count > 3 && <p>Big</p>`
+W0408 Winds markup is not JSX [fix] `count > 5 ? <b>Huge</b> : <i>Small</i>`
+W0408 Winds markup is not JSX [fix] `items.map((item, i) => <li key={item.id}>{i}: {item.name}</li>)`
+W0403 Write `onclick={…}`, not `onClick` [fix] `onClick={reset}`
+W0203 Unexpected closing tag </> [fix] `</>`
+--- fixed
+const items = [{ id: 1, name: 'a' }]
+state count = 0
+state name: string = ''
+derived double = count * 2
+let input: HTMLInputElement | null = null
+const reset = () => count = 0
+
+effect {
+  document.title = `${count}`
+}
+
+effect {
+  return untrack(() => {
+    input?.focus()
+  })
+}
+
+function bump() {
+  count = count + 1
+}
+
+<button class="btn" onclick={bump}>Clicked {count}</button>
+<label for="name">Name</label>
+<input id="name" ref={input} value={name} oninput={(e) => name = e.currentTarget.value} />
+@if (count > 3) {
+  <p>Big</p>
+}
+@if (count > 5) {
+  <b>Huge</b>
+} @else {
+  <i>Small</i>
+}
+<ul>
+  @for (item of items; key item.id; index i) {
+    <li>{i}: {item.name}</li>
+  }
+</ul>
+<button onclick={reset}>Reset {double}</button>
+--- left

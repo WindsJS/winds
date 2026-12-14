@@ -1,0 +1,8 @@
+<script>
+  export let name = 'world'
+  let count = 0
+  $: doubled = count * 2
+  $: console.log(count)
+</script>
+
+<button on:click={() => count++}>{name} {doubled}</button>

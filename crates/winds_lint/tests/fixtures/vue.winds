@@ -1,0 +1,33 @@
+<script setup lang="ts">
+import { ref, computed, watchEffect } from 'vue'
+
+const props = defineProps<{ title: string; max?: number }>()
+const count = ref(0)
+const items = ref([{ id: 1, name: 'a' }])
+const double = computed(() => count.value * 2)
+
+watchEffect(() => {
+  document.title = `${props.title}: ${count.value}`
+})
+
+function add() {
+  count.value++
+}
+</script>
+
+<template>
+  <h1 :title="props.title" class="head" :class="{ big: count > 3 }">{{ title }}</h1>
+  <button @click.prevent="add">Add</button>
+  <p v-if="count > 3">Big</p>
+  <p v-else-if="count > 1">Some</p>
+  <p v-else>Small</p>
+  <ul>
+    <li v-for="(item, i) in items" :key="item.id">{{ i }}: {{ item.name }}</li>
+  </ul>
+  <p v-show="double > 4" v-html="'<b>' + double + '</b>'"></p>
+  <input v-model="count" aria-label="Count" />
+</template>
+
+<style scoped>
+h1 { color: red; }
+</style>

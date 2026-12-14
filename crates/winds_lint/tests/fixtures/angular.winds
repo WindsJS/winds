@@ -1,0 +1,15 @@
+state count = 0
+state busy = false
+state name = ''
+const items = [{ id: 1, name: 'a' }]
+function save() {}
+
+<button (click)="count = count + 1" [disabled]="busy" [class.active]="count > 3">{{ count }}</button>
+<p *ngIf="count > 3">Big</p>
+<ul>
+  <li *ngFor="let item of items; let i = index; trackBy: byId">{{ i }}: {{ item.name }}</li>
+</ul>
+<input [(ngModel)]="name" (keyup.enter)="save()" aria-label="Name" />
+@for (item of items; track item.id) {
+  <p>{item.name}</p>
+}

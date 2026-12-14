@@ -1,0 +1,2 @@
+state n=0
+<button onclick={n++}>  +1  </button>

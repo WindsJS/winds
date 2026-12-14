@@ -196,11 +196,13 @@ No config file is needed: without a `vite.config`, the `winds` CLI runs Vite wit
 ## 9. Tooling
 
 - `winds dev`, `winds build`, `winds preview`: Vite 8 with the Winds plugin.
-- `winds check [paths]` compiles every `.winds` file under the paths (default: the current folder) and lists each problem as `file:line:column code message` with its help line. It exits with 1 when there are problems. `--json` prints an array of `{ file, line, column, code, message, help }` instead; lines and columns start at 1.
+- `winds check [paths]` checks every `.winds` file under the paths (default: the current folder): syntax, compiler checks, lint rules and formatting. It lists each problem as `file:line:column code message` with its help line, and exits with 1 when there are problems. `--json` prints an array of `{ file, line, column, code, message, help, fixable }` instead; lines and columns start at 1, and `fixable` is there only when it is true.
+- `winds check --fix` first rewrites what it can, formats the file, and writes the files it changed; then it lists the problems left. A fix that would overlap another waits for the next round, and a file gets at most 10 rounds.
 - `winds explain <code>` prints the documentation of a diagnostic code from `spec/ERRORS.md`.
 - `winds fmt [paths]` formats every `.winds` file under the paths in place. `--check` changes nothing and exits with 1 when a file is not formatted. A file with syntax errors is left as it is and its errors are listed. `--json` prints `{ changed, problems }`.
 - The format has no options: 2-space indent, 100 columns, single quotes and no semicolons in TypeScript. Logic, markup and `<style>` come in that order, a blank line apart. dprint formats the TypeScript and malva the CSS. In markup, the formatter changes only whitespace that renders the same, so a formatted file compiles to the same code; it keeps blank lines between nodes and breaks an element over lines when it is too long or the source broke it.
-- Phase 2: `winds lint --fix`, which `winds check` will also run, as it will `winds fmt --check` and the type checker. Every command takes `--json`.
+- The lint rules (`W04xx`) find habits from React, Vue, Svelte and Angular, such as `className`, `onClick`, `v-if`, `{#each}`, hooks, runes and JSX in markup, and rewrite them into Winds. They also find missing accessibility basics: `alt` on images, text in buttons and links, labels on form fields, and keyboard access for click handlers. A `<script>` or `<template>` wrapper is unwrapped, so a Vue or Svelte component becomes a Winds file.
+- Planned: the type checker in `winds check`.
 - Diagnostics have a stable code (`W0001`…), an exact span, a message, a `help` line and, where possible, fix edits.
 
 ## 10. Implementation notes (Phase 0 results)

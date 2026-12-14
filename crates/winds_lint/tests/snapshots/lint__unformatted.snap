@@ -1,0 +1,10 @@
+---
+source: crates/winds_lint/tests/lint.rs
+expression: snap
+---
+W0401 This file is not formatted [fix] `state n=0`
+--- fixed
+state n = 0
+
+<button onclick={n++}>+1</button>
+--- left

@@ -37,6 +37,7 @@ Each user-facing error has a stable code, a span on the source that caused it, a
 | `W01xx` | Logic |
 | `W02xx` | Markup syntax |
 | `W03xx` | Compiler checks |
+| `W04xx` | Lint rules and formatting |
 
 Take the next free number in the range. Codes are permanent: a retired code is never given a new meaning.
 

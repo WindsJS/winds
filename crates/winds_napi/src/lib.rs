@@ -16,6 +16,8 @@ pub struct Diagnostic {
     /// Byte offsets into the source.
     pub start: u32,
     pub end: u32,
+    /// `winds check --fix` can rewrite it.
+    pub fixable: bool,
 }
 
 #[napi(object)]
@@ -54,6 +56,32 @@ pub fn format(source: String) -> Formatted {
     }
 }
 
+/// Everything wrong with one file: syntax, compiler checks, lint rules and formatting.
+#[napi(catch_unwind)]
+pub fn check(source: String, filename: String, auto_imports: Option<HashMap<String, String>>) -> Vec<Diagnostic> {
+    let auto_imports = auto_imports.unwrap_or_default();
+    let opts = winds_lint::Options { filename: &filename, auto_imports: &auto_imports };
+    winds_lint::check(&source, &opts).into_iter().map(|d| diagnostic(&source, d)).collect()
+}
+
+#[napi(object)]
+pub struct Fixed {
+    /// The file with every safe fix applied, formatted when it parses.
+    pub code: String,
+    /// The problems left in `code`.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// Applies every safe fix to one file, then formats it.
+#[napi(catch_unwind)]
+pub fn fix(source: String, filename: String, auto_imports: Option<HashMap<String, String>>) -> Fixed {
+    let auto_imports = auto_imports.unwrap_or_default();
+    let opts = winds_lint::Options { filename: &filename, auto_imports: &auto_imports };
+    let (code, left) = winds_lint::fix(&source, &opts);
+    let diagnostics = left.into_iter().map(|d| diagnostic(&code, d)).collect();
+    Fixed { code, diagnostics }
+}
+
 fn diagnostic(source: &str, d: winds_syntax::Diagnostic) -> Diagnostic {
     let mut at = (d.span.start as usize).min(source.len());
     while !source.is_char_boundary(at) {
@@ -69,6 +97,7 @@ fn diagnostic(source: &str, d: winds_syntax::Diagnostic) -> Diagnostic {
         column: before[line_start..].encode_utf16().count() as u32,
         start: d.span.start,
         end: d.span.end,
+        fixable: !d.fix.is_empty(),
     }
 }
 

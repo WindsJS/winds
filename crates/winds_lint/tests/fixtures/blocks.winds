@@ -1,0 +1,5 @@
+const items = [1, 2]
+
+@for (x in items; track x) {
+  <p>{x}</p>
+}

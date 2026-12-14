@@ -22,14 +22,14 @@ test('winds check reports each problem with its place and help', () => {
   try {
     writeFileSync(path.join(dir, 'package.json'), '{}')
     mkdirSync(path.join(dir, 'src'))
-    writeFileSync(path.join(dir, 'src/App.winds'), 'derived total = 1\nfunction f() { total = 2 }\n\n<p>{total}</p>\n')
+    writeFileSync(path.join(dir, 'src/App.winds'), 'derived total = 1\nfunction f() {\n  total = 2\n}\n\n<p>{total}</p>\n')
 
     const json = winds(['check', '--json'], dir)
     expect(JSON.parse(json.out)).toEqual([
       {
         file: 'src/App.winds',
-        line: 2,
-        column: 16,
+        line: 3,
+        column: 3,
         code: 'W0304',
         message: '`total` is derived and cannot be assigned',
         help: 'Assign to the state it is derived from, or declare it with `state`.',
@@ -38,8 +38,30 @@ test('winds check reports each problem with its place and help', () => {
     expect(json.code).toBe(1)
 
     const text = winds(['check', 'src'], dir).out
-    expect(text).toContain('src/App.winds:2:16 W0304 `total` is derived and cannot be assigned\n  help: Assign')
+    expect(text).toContain('src/App.winds:3:3 W0304 `total` is derived and cannot be assigned\n  help: Assign')
     expect(text).toContain('1 problem in 1 file.')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('winds check --fix rewrites habits from other frameworks into Winds', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'winds-fix-'))
+  try {
+    writeFileSync(path.join(dir, 'package.json'), '{}')
+    const app = path.join(dir, 'App.winds')
+    const react = "import { useState } from 'react'\nconst [n, setN] = useState(0)\n\n<button className=\"btn\" onClick={() => setN(n + 1)}>{n}</button>\n"
+    writeFileSync(app, react)
+
+    const before = winds(['check', '--json'], dir)
+    expect(JSON.parse(before.out)).toContainEqual(expect.objectContaining({ code: 'W0402', fixable: true }))
+    expect(before.code).toBe(1)
+    expect(winds(['check'], dir).out).toContain('fixable: run `winds check --fix`.')
+
+    const fixed = winds(['check', '--fix'], dir)
+    expect(fixed.out).toContain('Fixed App.winds\nNo problems in 1 file.')
+    expect(fixed.code).toBe(0)
+    expect(readFileSync(app, 'utf8')).toBe('state n = 0\n\n<button class="btn" onclick={() => n = n + 1}>{n}</button>\n')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -21,7 +21,7 @@ export function files(target) {
 /** A diagnostic from the addon as a problem in `file`, with 1-based lines and columns. */
 export function problem(file, d) {
   const at = { file: norm(path.relative(process.cwd(), file)), line: d.line, column: d.column + 1 }
-  return { ...at, code: d.code, message: d.message, ...(d.help ? { help: d.help } : {}) }
+  return { ...at, code: d.code, message: d.message, ...(d.help ? { help: d.help } : {}), ...(d.fixable ? { fixable: true } : {}) }
 }
 
 /** A problem as text: `file:line:column code message`, its help below it. */

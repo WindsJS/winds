@@ -1,0 +1,55 @@
+---
+source: crates/winds_lint/tests/lint.rs
+expression: snap
+---
+W0217 Winds has no <script> tag [fix] `<script setup lang="ts">`
+W0418 Winds has no <template> wrapper [fix] `template`
+W0404 Write `title={…}`, not `:title` [fix] `:title="props.title"`
+W0404 Write `class={…}`, not `:class` [fix] `:class="{ big: count > 3 }"`
+W0410 Write `{x}`, not `{{ x }}` [fix] `{ title }`
+W0403 Write `onclick.prevent={…}`, not `@click.prevent` [fix] `@click.prevent="add"`
+W0406 Write `@if (…) { … }`, not `v-if` [fix] `v-if="count > 3"`
+W0407 Write `@for (… of …) { … }`, not `v-for` [fix] `v-for="(item, i) in items"`
+W0410 Write `{x}`, not `{{ x }}` [fix] `{ i }`
+W0410 Write `{x}`, not `{{ x }}` [fix] `{ item.name }`
+W0404 Write `hidden={…}`, not `v-show` [fix] `v-show="double > 4"`
+W0404 Write `innerHTML={…}`, not `v-html` [fix] `v-html="'<b>' + double + '</b>'"`
+W0405 Write `bind={…}`, not `v-model` [fix] `v-model="count"`
+--- fixed
+prop title: string
+prop max?: number
+state count = 0
+state items = [{ id: 1, name: 'a' }]
+derived double = count * 2
+
+effect {
+  document.title = `${title}: ${count}`
+}
+
+function add() {
+  count++
+}
+
+<h1 title={title} class={['head', { big: count > 3 }]}>{title}</h1>
+<button onclick.prevent={add}>Add</button>
+@if (count > 3) {
+  <p>Big</p>
+} @else if (count > 1) {
+  <p>Some</p>
+} @else {
+  <p>Small</p>
+}
+<ul>
+  @for (item of items; key item.id; index i) {
+    <li>{i}: {item.name}</li>
+  }
+</ul>
+<p hidden={!(double > 4)} innerHTML={'<b>' + double + '</b>'}></p>
+<input bind={count} aria-label="Count" />
+
+<style scoped>
+  h1 {
+    color: red;
+  }
+</style>
+--- left

@@ -1,0 +1,16 @@
+---
+source: crates/winds_lint/tests/lint.rs
+expression: snap
+---
+W0217 Winds has no <script> tag [fix] `<script>`
+W0403 Write `onclick={…}`, not `on:click` [fix] `on:click={() => count++}`
+--- fixed
+prop name = 'world'
+state count = 0
+derived doubled = count * 2
+effect {
+  console.log(count)
+}
+
+<button onclick={() => count++}>{name} {doubled}</button>
+--- left

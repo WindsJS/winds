@@ -1,0 +1,13 @@
+[package]
+name = "winds_lint"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+winds_syntax = { workspace = true }
+winds_compiler = { workspace = true }
+winds_fmt = { workspace = true }
+oxc = { workspace = true }
+
+[dev-dependencies]
+insta = { workspace = true }

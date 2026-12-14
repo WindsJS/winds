@@ -41,6 +41,7 @@ effect {
     <input
       class="new-todo"
       placeholder="What needs to be done?"
+      aria-label="New todo"
       autofocus
       bind={title}
       onkeydown.enter={add()}

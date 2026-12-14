@@ -8,6 +8,9 @@ Every diagnostic has a stable code, the place that caused it, and a `help` line.
 | `W01xx` | Logic |
 | `W02xx` | Markup syntax |
 | `W03xx` | Compiler checks |
+| `W04xx` | Lint rules and formatting |
+
+`winds check --fix` rewrites every finding marked as fixable, then formats the file.
 
 ## W0001: TypeScript error
 
@@ -288,3 +291,192 @@ On a component, `bind` names the prop it makes two-way.
 A PascalCase tag is a component, and no component with this name exists. Components in `src/components/**` are found by file name; any other component needs an import, or a variable that holds it.
 
 Check the name, put the file in `src/components/`, or import it.
+
+## W0401: File is not formatted
+
+`winds fmt` would change this file. The finding points at the first line that changes.
+
+Run `winds fmt`, or `winds check --fix`.
+
+## W0402: `className` or `htmlFor`
+
+Winds uses the HTML attribute names. `--fix` renames them.
+
+```winds
+<label class="field" for="email">Email</label>
+```
+
+## W0403: Event handler from another framework
+
+`onClick`, `@click`, `v-on:click`, `on:click` and `(click)` are written `onclick` in Winds: `on` plus the lowercase event name, with modifiers after a dot. `--fix` rewrites them, and Svelte's `|preventDefault` becomes `.prevent`.
+
+```winds
+<form onsubmit.prevent={save}>
+  <input onkeydown.enter={send()} />
+</form>
+```
+
+## W0404: Attribute binding from another framework
+
+Winds attributes take `{expression}` or `"text"`, with no prefix on the name. `--fix` rewrites Vue's `:title` and `v-bind`, Angular's `[title]`, `v-show` (`hidden`), `v-html` (`innerHTML`), `v-text` (`textContent`), `bind:this` (`ref`), and merges `:class`, `[ngClass]`, `[class.x]` and `class:x` into one `class`.
+
+```winds
+<h1 title={title} class={['head', { big: count > 3 }]} hidden={!visible}>{title}</h1>
+```
+
+Other prefixes, like `#slot`, `v-slot` or `style:color`, have no single rewrite: write the attribute by hand.
+
+## W0405: Two-way binding from another framework
+
+`v-model` and `[(ngModel)]` are `bind` in Winds; `v-model:open` and `[(open)]` are `bind:open`. `bind` picks value, checked or number from the element. `--fix` rewrites them when they have no modifiers.
+
+```winds
+<input bind={name} />
+<Dialog bind:open={show} />
+```
+
+## W0406: `v-if` or `*ngIf`
+
+Conditions are `@if` blocks around the markup. `--fix` turns a `v-if`, `v-else-if`, `v-else` chain of siblings into one block.
+
+```winds
+@if (count > 3) {
+  <p>Big</p>
+} @else {
+  <p>Small</p>
+}
+```
+
+## W0407: `v-for` or `*ngFor`
+
+Lists are `@for` blocks, with an optional `key` and `index`. `--fix` moves `:key` into the block.
+
+```winds
+@for (item of items; key item.id; index i) {
+  <li>{i}: {item.name}</li>
+}
+```
+
+## W0408: JSX in markup
+
+Markup goes straight in the file, not inside `{}`. `--fix` turns `{a && <X />}` and ternaries into `@if`, `{items.map(…)}` into `@for`, and removes fragments `<>…</>`.
+
+```winds
+@if (open) {
+  <Menu />
+}
+@for (item of items; key item.id) {
+  <li>{item.name}</li>
+}
+```
+
+## W0409: Svelte block tag
+
+Blocks start with `@`. `--fix` rewrites `{#if}`, `{#each}`, `{#await}` and `{#snippet}` with their `{:else}` branches, `{@render x()}`, and `{@html x}` when it is the only content of an element.
+
+```winds
+@for (item of items; key item.id) {
+  <li>{item.name}</li>
+} @empty {
+  <li>None</li>
+}
+<p innerHTML={html}></p>
+```
+
+`{#key}`, `{@const}` and `{@debug}` have no Winds form: compute values in the logic with `derived`.
+
+## W0410: Double braces
+
+Expressions take one pair of braces. `--fix` removes the extra pair.
+
+```winds
+<p>{count}</p>
+```
+
+## W0411: React hook
+
+Winds has no hooks. `--fix` rewrites them:
+
+- `const [count, setCount] = useState(0)` becomes `state count = 0`, and `setCount(x)` becomes `count = x`;
+- `useMemo` becomes `derived`, and `useCallback` the plain function;
+- `useRef` becomes a `let` that `ref={…}` fills, without `.current`;
+- `useEffect` becomes `effect`; with `[]` deps, the body runs inside `untrack`.
+
+```winds
+state count = 0
+derived double = count * 2
+
+effect {
+  document.title = `${count}`
+}
+```
+
+## W0412: Vue reactivity API
+
+Winds tracks plain variables. `--fix` turns `ref` and `reactive` into `state`, `computed` into `derived`, `watchEffect` into `effect`, `defineProps` into `prop` lines, and drops `.value` and `props.`. `watch` has no rewrite: use an `effect` that reads the value.
+
+```winds
+prop title: string
+state count = 0
+derived double = count * 2
+```
+
+## W0413: Svelte runes or Svelte 4 reactivity
+
+Winds needs no runes. `--fix` turns `$state` into `state`, `$derived` into `derived`, `$effect` into `effect`, `$props()` and `export let` into `prop` lines, `$: x = …` into `derived`, and other `$:` statements into `effect`. In a Svelte 4 file, a top-level `let` becomes `state`.
+
+```winds
+prop title: string
+state count = 0
+derived double = count * 2
+```
+
+## W0414: `<img>` without `alt`
+
+Screen readers read `alt` in place of the image.
+
+```winds
+<img src="/logo.png" alt="Winds" />
+<img src="/divider.png" alt="" />
+```
+
+Write `alt=""` when the image is decoration.
+
+## W0415: Click handler without keyboard access
+
+A keyboard cannot reach or press an element like `<div>` with only `onclick`.
+
+```winds
+<button onclick={open()}>Open</button>
+```
+
+If it must stay a `<div>`, add `role="button"`, `tabindex="0"` and an `onkeydown` handler.
+
+## W0416: Button or link without text
+
+A screen reader has nothing to say for an empty `<button>` or `<a href>`, as for one that holds only an icon.
+
+```winds
+<button aria-label="Close"><svg>…</svg></button>
+```
+
+## W0417: Form field without a label
+
+A screen reader names an `<input>`, `<select>` or `<textarea>` by its label.
+
+```winds
+<label>Name <input bind={name} /></label>
+<label for="email">Email</label>
+<input id="email" bind={email} />
+<input bind={query} aria-label="Search" />
+```
+
+## W0418: `<template>` wrapper
+
+A `.winds` file holds its markup at the top level, after the logic. `--fix` removes the wrapper.
+
+```winds
+state count = 0
+
+<button onclick={count++}>{count}</button>
+```

@@ -16,7 +16,7 @@ derived double = count * 2
 </style>
 ```
 
-> **Status: early development.** Nothing is on npm yet. The compiler's DOM output, the runtime, the Vite plugin, `winds dev | build | preview`, `winds check`, `winds fmt` and `winds explain` work. See the [roadmap](#roadmap).
+> **Status: early development.** Nothing is on npm yet. The compiler's DOM output, the runtime, the Vite plugin, `winds dev | build | preview`, `winds check [--fix]`, `winds fmt` and `winds explain` work. See the [roadmap](#roadmap).
 
 ## Why Winds
 
@@ -44,6 +44,8 @@ bun run dev
 |---|---|
 | `crates/winds_syntax` | Parser for `.winds` files |
 | `crates/winds_compiler` | Compiler: DOM code and scoped CSS |
+| `crates/winds_fmt` | Formatter |
+| `crates/winds_lint` | Lint rules and their fixes, behind `winds check` |
 | `crates/winds_napi` | Node addon that exposes the compiler |
 | `packages/windsjs` | Runtime, Vite plugin and the `winds` CLI (npm name `windsjs`) |
 | `examples/` | `counter` and `todomvc` |
@@ -58,7 +60,7 @@ Run every check with `bun run verify`. Working with an AI agent? See [AGENTS.md]
 - [x] Compiler (DOM output, scoped CSS), runtime, Vite plugin, `winds dev | build | preview`
 - [x] `winds check --json` and `winds explain <code>`
 - [x] `winds fmt`, with no options
-- [ ] `winds lint --fix` that rewrites React, Vue, Svelte and Angular habits into Winds
+- [x] `winds check --fix`, which rewrites React, Vue, Svelte and Angular habits into Winds
 - [ ] Stores, file-based routing, server-side rendering and static export
 - [ ] `winds new`, generators, an MCP server and an AI evaluation suite
 - [ ] Editor extension and published benchmarks

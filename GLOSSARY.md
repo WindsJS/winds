@@ -98,7 +98,7 @@ _Avoid_: CSS module, shadow DOM
 Rewriting the keywords into plain TypeScript of the same length, so that every position still matches the source.
 
 **Diagnostic**:
-A problem the compiler reports, with a stable code such as `W0304`, the source span and a help line.
+A problem the compiler or a lint rule reports, with a stable code such as `W0304`, the source span and a help line.
 _Avoid_: error message
 
 **Template**:
@@ -108,6 +108,14 @@ _Avoid_: markup
 **Anchor**:
 A placeholder comment that marks where a block, component or slot puts its nodes.
 _Avoid_: marker, placeholder
+
+**Habit**:
+A form from another framework, such as `className`, `v-if` or `useState`, that Winds writes another way. A lint rule reports it, and its fix rewrites it.
+_Avoid_: anti-pattern, legacy syntax
+
+**Fix**:
+The edits that rewrite the source of one diagnostic. `winds check --fix` applies every fix that does not overlap another.
+_Avoid_: autofix, quick fix
 
 ## Runtime
 

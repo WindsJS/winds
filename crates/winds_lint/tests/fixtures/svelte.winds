@@ -1,0 +1,25 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  let { title, count = $bindable(0) }: { title: string; count?: number } = $props()
+  let items = $state([{ id: 1, name: 'a' }])
+  let double = $derived(count * 2)
+  let total = $derived.by(() => {
+    return items.length
+  })
+  let el: HTMLElement
+  const load = async () => 1
+  $effect(() => {
+    document.title = `${title} ${count}`
+  })
+</script>
+
+<h1 bind:this={el} class="head" class:big={count > 3}>{title} {total}</h1>
+<button on:click|preventDefault={() => count++}>Add</button>
+{#if count > 3}<p>Big</p>{:else if count > 1}<p>Some</p>{:else}<p>Small</p>{/if}
+<ul>
+  {#each items as item, i (item.id)}<li>{i}: {item.name}</li>{:else}<li>None</li>{/each}
+</ul>
+{#await load()}<p>Loading</p>{:then data}<p>{data}</p>{:catch err}<p>{err}</p>{/await}
+<p>{@html '<b>' + double + '</b>'}</p>
+<div>{@html double} and more</div>
+{#await load() then}<p>Done</p>{/await}

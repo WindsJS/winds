@@ -1,0 +1,36 @@
+---
+source: crates/winds_lint/tests/lint.rs
+expression: snap
+---
+W0403 Write `onclick={…}`, not `(click)` [fix] `(click)="count = count + 1"`
+W0404 Write `disabled={…}`, not `[disabled]` [fix] `[disabled]="busy"`
+W0404 Write `class={…}`, not `[class.active]` [fix] `[class.active]="count > 3"`
+W0410 Write `{x}`, not `{{ x }}` [fix] `{ count }`
+W0406 Write `@if (…) { … }`, not `*ngIf` [fix] `*ngIf="count > 3"`
+W0407 Write `@for (… of …) { … }`, not `*ngFor` [fix] `*ngFor="let item of items; let i = index; trackBy: byId"`
+W0410 Write `{x}`, not `{{ x }}` [fix] `{ i }`
+W0410 Write `{x}`, not `{{ x }}` [fix] `{ item.name }`
+W0405 Write `bind={…}`, not `[(ngModel)]` [fix] `[(ngModel)]="name"`
+W0403 Write `onkeyup.enter={…}`, not `(keyup.enter)` [fix] `(keyup.enter)="save()"`
+W0211 Use `key` instead of `track` [fix] `track`
+--- fixed
+state count = 0
+state busy = false
+state name = ''
+const items = [{ id: 1, name: 'a' }]
+function save() {}
+
+<button onclick={count = count + 1} disabled={busy} class={{ active: count > 3 }}>{count}</button>
+@if (count > 3) {
+  <p>Big</p>
+}
+<ul>
+  @for (item of items; index i) {
+    <li>{i}: {item.name}</li>
+  }
+</ul>
+<input bind={name} onkeyup.enter={save()} aria-label="Name" />
+@for (item of items; key item.id) {
+  <p>{item.name}</p>
+}
+--- left

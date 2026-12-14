@@ -1,0 +1,58 @@
+---
+source: crates/winds_lint/tests/lint.rs
+expression: snap
+---
+W0217 Winds has no <script> tag [fix] `<script lang="ts">`
+W0404 Write `ref={…}`, not `bind:this` [fix] `bind:this={el}`
+W0404 Write `class={…}`, not `class:big` [fix] `class:big={count > 3}`
+W0403 Write `onclick.prevent={…}`, not `on:click|preventDefault` [fix] `on:click|preventDefault={() => count++}`
+W0409 Write `@if (…) { … }`, not `{#if}` [fix] `#if count > 3`
+W0409 Write `@for (…) { … }`, not `{#each}` [fix] `#each items as item, i (item.id)`
+W0409 Write `@await (…) { … }`, not `{#await}` [fix] `#await load()`
+W0409 Winds has no `{@html}` tag [fix] `@html '<b>' + double + '</b>'`
+W0409 Winds has no `{@html}` tag `@html double`
+W0409 Write `@await (…) { … }`, not `{#await}` [fix] `#await load() then`
+--- fixed
+prop title: string
+prop count: number = 0
+state items = [{ id: 1, name: 'a' }]
+derived double = count * 2
+derived total = (() => {
+  return items.length
+})()
+let el: HTMLElement
+const load = async () => 1
+effect {
+  document.title = `${title} ${count}`
+}
+
+<h1 ref={el} class={['head', { big: count > 3 }]}>{title} {total}</h1>
+<button onclick.prevent={() => count++}>Add</button>
+@if (count > 3) {
+  <p>Big</p>
+} @else if (count > 1) {
+  <p>Some</p>
+} @else {
+  <p>Small</p>
+}
+<ul>
+  @for (item of items; key item.id; index i) {
+    <li>{i}: {item.name}</li>
+  } @empty {
+    <li>None</li>
+  }
+</ul>
+@await (load()) {
+  <p>Loading</p>
+} @then (data) {
+  <p>{data}</p>
+} @catch (err) {
+  <p>{err}</p>
+}
+<p innerHTML={'<b>' + double + '</b>'}></p>
+<div>{@html double} and more</div>
+@await (load()) {} @then {
+  <p>Done</p>
+}
+--- left
+W0409 Winds has no `{@html}` tag `@html double`
