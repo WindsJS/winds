@@ -7,22 +7,25 @@ use std::path::Path;
 
 use winds_syntax::{DeclKind, Logic, Span};
 
+use crate::Options;
 use crate::template::{Code, Gen, Mark};
 
 pub struct Module {
     pub text: String,
     /// `(offset in text, offset in source, len)`, sorted by the first field.
-    segs: Vec<(usize, usize, usize)>,
+    pub segs: Vec<(usize, usize, usize)>,
     /// Reactive declarations, by their offset in `text`.
     pub decls: HashMap<u32, DeclKind>,
     /// Offsets in `text` of the `{` that opens each `effect` block.
     pub effects: HashSet<u32>,
     /// Template bindings whose reads are rewritten, by their offset in `text`.
     pub marks: HashMap<u32, Mark>,
+    /// `state` passes its name to the runtime, for hot updates.
+    pub hmr: bool,
 }
 
 impl Module {
-    pub fn new(logic: &Logic, hoisted: &[oxc::span::Span], generator: &Gen, body: &Code, filename: &str) -> Self {
+    pub fn new(logic: &Logic, hoisted: &[oxc::span::Span], generator: &Gen, body: &Code, opts: &Options) -> Self {
         let code = &logic.code;
         let mut text = String::new();
         let mut segs = Vec::new();
@@ -33,7 +36,8 @@ impl Module {
         }
         text += "import * as $ from 'windsjs/internal';\n";
         text += &generator.hoisted;
-        text += &format!("export default function {}($$props) {{\n", component_name(filename));
+        let name = component_name(opts.filename);
+        text += &format!("export default function {name}($$props) {{\n");
         let l = text.len();
         segs.push((l, 0, code.len()));
         let mut blanked = code.clone().into_bytes();
@@ -54,6 +58,13 @@ impl Module {
             let events: Vec<String> = generator.delegated.iter().map(|e| format!("'{e}'")).collect();
             text += &format!("$.delegate([{}]);\n", events.join(", "));
         }
+        if opts.hmr {
+            // The function becomes a stable wrapper, which a new version of this file updates in place.
+            text += &format!(
+                "if (import.meta.hot) {{\n{name} = $.hmr({:?}, {name});\nimport.meta.hot.accept();\n}}\n",
+                opts.filename
+            );
+        }
 
         let b = code.as_bytes();
         let (mut decls, mut effects) = (HashMap::new(), HashSet::new());
@@ -66,7 +77,7 @@ impl Module {
             }
         }
         let marks = body.marks.iter().map(|&(p, m)| ((t + p) as u32, m)).collect();
-        Self { text, segs, decls, effects, marks }
+        Self { text, segs, decls, effects, marks, hmr: opts.hmr }
     }
 
     /// The source offset of an offset in `text`.

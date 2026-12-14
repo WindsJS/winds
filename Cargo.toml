@@ -11,6 +11,7 @@ repository = "https://github.com/mysbryce/winds"
 [workspace.dependencies]
 # oxc follows dprint-plugin-typescript, so the addon carries one copy of the parser.
 oxc = { version = "0.160", features = ["semantic", "transformer", "codegen", "ast_visit"] }
+oxc_sourcemap = "10"
 dprint-plugin-typescript = "0.104"
 malva = "0.16"
 unicode-width = "0.2"

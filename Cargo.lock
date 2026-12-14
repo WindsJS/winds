@@ -1644,6 +1644,7 @@ version = "0.1.0"
 dependencies = [
  "insta",
  "oxc",
+ "oxc_sourcemap",
  "winds_syntax",
 ]
 

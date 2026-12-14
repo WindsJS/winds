@@ -12,7 +12,7 @@ fn fixtures() {
         let src = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
         let name = path.file_stem().unwrap().to_string_lossy().to_string();
         let filename = format!("src/components/{name}.winds");
-        let opts = winds_lint::Options { filename: &filename, auto_imports: &auto };
+        let opts = winds_lint::Options { filename: &filename, auto_imports: &auto, hmr: false };
         let mut snap = String::new();
         for d in winds_lint::check(&src, &opts) {
             snap += &line(&d, &src);

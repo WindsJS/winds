@@ -196,6 +196,8 @@ No config file is needed: without a `vite.config`, the `winds` CLI runs Vite wit
 ## 9. Tooling
 
 - `winds dev`, `winds build`, `winds preview`: Vite 8 with the Winds plugin.
+- `winds dev` updates an edited component in place, without a reload. Each mounted instance re-renders and keeps the values of its `state` by name; a renamed `state` starts from its new initial value. The components inside it are created again, so their state starts over. An edit to `<style>` alone swaps the CSS and leaves the DOM as it is.
+- The compiled JS has a source map to the `.winds` file, so the browser's debugger and stack traces show the source. `winds build --sourcemap` writes the maps of a build.
 - `winds check [paths]` checks every `.winds` file under the paths (default: the current folder): syntax, compiler checks, lint rules and formatting. It lists each problem as `file:line:column code message` with its help line, and exits with 1 when there are problems. `--json` prints an array of `{ file, line, column, code, message, help, fixable }` instead; lines and columns start at 1, and `fixable` is there only when it is true.
 - `winds check --fix` first rewrites what it can, formats the file, and writes the files it changed; then it lists the problems left. A fix that would overlap another waits for the next round, and a file gets at most 10 rounds.
 - `winds explain <code>` prints the documentation of a diagnostic code from `spec/ERRORS.md`.

@@ -1,4 +1,5 @@
-// Vite plugin: compiles .winds files, serves their scoped CSS and auto-imports src/components/**.
+// Vite plugin: compiles .winds files, serves their scoped CSS, auto-imports src/components/** and
+// hot-updates components in place on the dev server.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { compile } from './native.js'
@@ -13,12 +14,15 @@ export default function winds() {
   let components = {}
   /** File → scoped CSS of its last compile. */
   const styles = new Map()
+  /** File → JS of its last compile, to tell a style-only edit apart. */
+  const scripts = new Map()
+  let hmr = false
 
   const scan = () => {
     components = findComponents(root)
   }
 
-  const run = (code, file) => compile(code, norm(path.relative(root, file)), components)
+  const run = (code, file, hot = false) => compile(code, norm(path.relative(root, file)), components, hot)
 
   return {
     name: 'winds',
@@ -30,6 +34,7 @@ export default function winds() {
     }),
     configResolved(config) {
       root = config.root
+      hmr = config.command === 'serve' && config.server.hmr !== false
       scan()
     },
     configureServer(server) {
@@ -48,18 +53,29 @@ export default function winds() {
       if (!styles.has(file)) styles.set(file, run(readFileSync(file, 'utf8'), file).css ?? '')
       return styles.get(file)
     },
-    transform(code, id) {
+    transform(code, id, options) {
       if (!id.endsWith('.winds')) return
-      const out = run(code, id)
+      const hot = hmr && !options?.ssr
+      const out = run(code, id, hot)
       if (out.diagnostics.length) {
         const [d] = out.diagnostics
         const lines = out.diagnostics.map((d) => `${d.code} ${d.message} (${id}:${d.line}:${d.column + 1})${d.help ? `\n  help: ${d.help}` : ''}`)
         this.error({ message: lines.join('\n'), id, loc: { file: id, line: d.line, column: d.column } })
       }
       styles.set(id, out.css ?? '')
+      if (hot) scripts.set(id, out.js)
       const css = out.css ? `\nimport ${JSON.stringify(id + STYLE)};` : ''
-      // shortcut: no source map yet, add one from oxc codegen when debugging compiled output matters.
-      return { code: out.js + css, map: { mappings: '' }, moduleType: 'js' }
+      // An absolute path, which Vite makes relative to the module for the browser.
+      const map = out.map && { ...JSON.parse(out.map), sources: [id] }
+      return { code: out.js + css, map, moduleType: 'js' }
+    },
+    // A style-only edit swaps the CSS and leaves the component alone; any other edit re-renders it in place.
+    async hotUpdate({ type, file, modules, read }) {
+      if (type !== 'update' || this.environment.name !== 'client' || !scripts.has(file)) return
+      const out = run(await read(), file, true)
+      if (out.diagnostics.length || out.js !== scripts.get(file)) return
+      styles.set(file, out.css ?? '')
+      return modules.filter((m) => m.id?.endsWith(STYLE))
     },
   }
 }

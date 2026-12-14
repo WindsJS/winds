@@ -62,3 +62,18 @@ test('examples/todomvc builds with the Vite plugin and works', async () => {
   q('.destroy').click()
   expect(q('main')).toBeNull()
 })
+
+test('the build source map points into the .winds files', async () => {
+  const root = fileURLToPath(new URL('../../../examples/counter', import.meta.url))
+  const { output }: any = await build({
+    root,
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [winds()],
+    build: { write: false, sourcemap: true, minify: false },
+  })
+  const map = JSON.parse(output.find((f: any) => f.fileName.endsWith('.js.map')).source)
+  const i = map.sources.findIndex((s: string) => s.endsWith('src/App.winds'))
+  expect(i).toBeGreaterThan(-1)
+  expect(map.sourcesContent[i]).toContain('state count = 0')
+})

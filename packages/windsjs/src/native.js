@@ -11,7 +11,7 @@ try {
 
 /** @typedef {{ code: string, message: string, help?: string, line: number, column: number, start: number, end: number, fixable: boolean }} Diagnostic */
 
-/** @type {(source: string, filename: string, autoImports?: Record<string, string>) => { js: string, css?: string, diagnostics: Diagnostic[] }} */
+/** `map` is source map JSON from `js` to the source. `hmr` adds hot updates for the dev server. @type {(source: string, filename: string, autoImports?: Record<string, string>, hmr?: boolean) => { js: string, map?: string, css?: string, diagnostics: Diagnostic[] }} */
 export const compile = native.compile
 
 /** The formatted file, or no code and the diagnostics that keep it from being formatted. @type {(source: string) => { code?: string, diagnostics: Diagnostic[] }} */

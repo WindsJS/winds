@@ -61,6 +61,7 @@ Run every check with `bun run verify`. Working with an AI agent? See [AGENTS.md]
 - [x] `winds check --json` and `winds explain <code>`
 - [x] `winds fmt`, with no options
 - [x] `winds check --fix`, which rewrites React, Vue, Svelte and Angular habits into Winds
+- [x] Source maps to `.winds` files, and hot updates that keep component state
 - [ ] Stores, file-based routing, server-side rendering and static export
 - [ ] `winds new`, generators, an MCP server and an AI evaluation suite
 - [ ] Editor extension and published benchmarks

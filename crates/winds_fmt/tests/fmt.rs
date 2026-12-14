@@ -51,7 +51,7 @@ fn formatting_keeps_the_compiled_code() {
     assert!(paths.len() > 5);
     let auto: HashMap<String, String> =
         ["TodoItem", "Card"].iter().map(|n| (n.to_string(), format!("/src/components/{n}.winds"))).collect();
-    let options = winds_compiler::Options { filename: "src/components/App.winds", auto_imports: &auto };
+    let options = winds_compiler::Options { filename: "src/components/App.winds", auto_imports: &auto, hmr: false };
     let css = |c: Option<String>| c.and_then(|c| malva::format_text(&c, malva::Syntax::Css, &Default::default()).ok());
     for path in paths {
         let src = read(&path);

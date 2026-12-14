@@ -7,6 +7,7 @@
 //! 5. `reactive` (parse #2) finds every reference to a reactive binding with oxc's
 //!    semantic analysis, and makes it a `.v` read or write.
 //! 6. `print` (parse #3) strips the types and prints JS.
+//! 7. `sourcemap` carries the printer's map back through 5 and 4 to the source.
 
 use std::collections::HashMap;
 
@@ -19,6 +20,7 @@ mod logic;
 mod module;
 mod print;
 mod reactive;
+mod sourcemap;
 mod template;
 
 pub use diagnostics::explain;
@@ -30,11 +32,16 @@ pub struct Options<'a> {
     pub filename: &'a str,
     /// Name → import path, for components used without an import.
     pub auto_imports: &'a HashMap<String, String>,
+    /// Dev server: a new version of the file re-renders its mounted instances and
+    /// keeps their `state` by name.
+    pub hmr: bool,
 }
 
 #[derive(Debug, Default)]
 pub struct Output {
     pub js: String,
+    /// Source map v3 JSON from `js` to the `.winds` file.
+    pub map: Option<String>,
     pub css: Option<String>,
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -60,14 +67,15 @@ pub fn compile(src: &str, opts: &Options) -> Output {
     // Template errors skip their code, so the checks below still run.
     out.diagnostics.append(&mut generator.diags);
 
-    let module = Module::new(&doc.logic, &analysis.hoisted, &generator, &body, opts.filename);
+    let module = Module::new(&doc.logic, &analysis.hoisted, &generator, &body, opts);
     let rewritten = reactive::rewrite(&module, &generator.components, opts.auto_imports, &mut out.diagnostics);
-    let Some(rewritten) = rewritten.filter(|_| out.diagnostics.is_empty()) else {
+    let Some((rewritten, chunks)) = rewritten.filter(|_| out.diagnostics.is_empty()) else {
         return out;
     };
-    let Some(js) = print::js(&rewritten, opts.filename, &mut out.diagnostics) else {
+    let Some((js, printed)) = print::js(&rewritten, opts.filename, &mut out.diagnostics) else {
         return out;
     };
+    out.map = printed.map(|m| sourcemap::compose(&m, &rewritten, &chunks, &module.segs, src, opts.filename));
     out.js = js;
     out.css = doc.style.as_ref().zip(class).map(|(s, c)| css::scope(s.content.of(src), &c));
     out

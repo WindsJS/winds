@@ -3,18 +3,18 @@ import { beforeEach, expect, test } from 'bun:test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { compile } from '../src/native.js'
 import { mount } from '../src/runtime/index.ts'
-import { state } from '../src/runtime/internal.ts'
+import { hmr, state } from '../src/runtime/internal.ts'
 
 let run = 0
 let target: HTMLElement
 
 /** Compiles components (name → source; the first is returned) and imports them like the Vite plugin would. */
-async function load(files: Record<string, string>): Promise<(props: any) => Node> {
+async function load(files: Record<string, string>, hot = false): Promise<(props: any) => Node> {
   const dir = new URL(`./.out/${++run}/`, import.meta.url)
   mkdirSync(dir, { recursive: true })
   const auto = Object.fromEntries(Object.keys(files).map((name) => [name, `./${name}.js`]))
   for (const [name, src] of Object.entries(files)) {
-    const out = compile(src, `src/components/${name}.winds`, auto)
+    const out = compile(src, `src/components/${name}.winds`, auto, hot)
     if (out.diagnostics.length) throw new Error(`${name}: ${JSON.stringify(out.diagnostics)}`)
     writeFileSync(new URL(`${name}.js`, dir), out.js)
   }
@@ -187,4 +187,23 @@ state n = 1
   dispose()
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
   expect(hits).toBe(1)
+})
+
+test('a hot update re-renders each instance in place and keeps its state', async () => {
+  const v1 = await load({ Hot: `state count = 0\n<button onclick={count++}>v1 {count}</button>` }, true)
+  const v2 = await load(
+    { Hot: `state count = 0\nstate extra = 'new'\n<b>keep</b><button onclick={count++}>v2 {count} {extra}</button>` },
+    true,
+  )
+  const Hot = hmr('test/Hot.winds', v1)
+  mount(Hot, target)
+  mount(Hot, target)
+  $$('button')[1].click()
+  $$('button')[1].click()
+  const first = target.firstChild
+  expect(hmr('test/Hot.winds', v2)).toBe(Hot)
+  expect($$('button').map((b) => b.textContent)).toEqual(['v2 0 new', 'v2 2 new'])
+  expect(target.firstChild).toBe(first)
+  $$('button')[0].click()
+  expect($$('button').map((b) => b.textContent)).toEqual(['v2 1 new', 'v2 2 new'])
 })

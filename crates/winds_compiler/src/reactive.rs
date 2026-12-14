@@ -14,6 +14,7 @@ use winds_syntax::{DeclKind, Diagnostic, Span};
 
 use crate::diagnostics::{error, from_oxc};
 use crate::module::Module;
+use crate::sourcemap::Seg;
 use crate::template::Mark;
 
 /// Exports of the `windsjs` package that components may use without an import.
@@ -33,14 +34,15 @@ enum Sym {
 /// end of a wrapper (1), which goes before the start of the next one (2).
 type Edit = (u32, u8, String);
 
-/// The module with reactive references rewritten and imports added, or `None` when
-/// it does not parse. Misuse is reported to `diags`.
+/// The module with reactive references rewritten and imports added, with the chunks
+/// of it copied from the module, or `None` when it does not parse. Misuse is
+/// reported to `diags`.
 pub fn rewrite(
     module: &Module,
     components: &[(String, Span)],
     auto_imports: &HashMap<String, String>,
     diags: &mut Vec<Diagnostic>,
-) -> Option<String> {
+) -> Option<(String, Vec<Seg>)> {
     let alloc = Allocator::default();
     let parsed = Parser::new(&alloc, &module.text, crate::ts()).parse();
     let sem = SemanticBuilder::new().with_build_nodes(true).with_check_syntax_error(true).build(&parsed.program);
@@ -63,14 +65,17 @@ pub fn rewrite(
 
     let mut js = imports(scoping, components, auto_imports, diags);
     edits.sort_by_key(|e| (e.0, e.1));
+    let mut chunks = Vec::new();
     let mut last = 0;
     for (pos, _, s) in &edits {
+        chunks.push((js.len(), last, *pos as usize - last));
         js += &module.text[last..*pos as usize];
         js += s;
         last = *pos as usize;
     }
+    chunks.push((js.len(), last, module.text.len() - last));
     js += &module.text[last..];
-    Some(js)
+    Some((js, chunks))
 }
 
 /// Wraps reactive declarations and effects in runtime calls, and finds the symbols
@@ -94,10 +99,17 @@ fn declarations(module: &Module, nodes: &AstNodes, diags: &mut Vec<Diagnostic>) 
                         continue;
                     };
                     let name = id.name.as_str();
-                    let (open, close, empty) = match kind {
+                    let (open, close, empty): (String, String, String) = match kind {
                         DeclKind::State => {
                             syms.insert(id.symbol_id(), Sym::Value);
-                            ("$.state(".to_string(), ")", " = $.state()".to_string())
+                            match module.hmr {
+                                true => (
+                                    "$.state(".into(),
+                                    format!(", '{name}')"),
+                                    format!(" = $.state(undefined, '{name}')"),
+                                ),
+                                false => ("$.state(".into(), ")".into(), " = $.state()".into()),
+                            }
                         }
                         DeclKind::Derived => {
                             syms.insert(id.symbol_id(), Sym::Derived);
@@ -109,12 +121,12 @@ fn declarations(module: &Module, nodes: &AstNodes, diags: &mut Vec<Diagnostic>) 
                                     "Write `derived total = price * qty`.",
                                 ));
                             }
-                            ("$.derived(() => (".to_string(), "))", String::new())
+                            ("$.derived(() => (".into(), "))".into(), String::new())
                         }
                         DeclKind::Prop { rest: false, .. } => {
                             syms.insert(id.symbol_id(), Sym::Value);
                             props.push(format!("'{name}'"));
-                            (format!("$.prop($$props, '{name}', "), ")", format!(" = $.prop($$props, '{name}')"))
+                            (format!("$.prop($$props, '{name}', "), ")".into(), format!(" = $.prop($$props, '{name}')"))
                         }
                         DeclKind::Prop { rest: true, .. } => {
                             rests.push(d.span.end);
@@ -125,7 +137,7 @@ fn declarations(module: &Module, nodes: &AstNodes, diags: &mut Vec<Diagnostic>) 
                     match &d.init {
                         Some(init) => {
                             edits.push((init.span().start, 2, open));
-                            edits.push((init.span().end, 1, close.to_string()));
+                            edits.push((init.span().end, 1, close));
                         }
                         None => edits.push((d.span.end, 1, empty)),
                     }
