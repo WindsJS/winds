@@ -1,17 +1,9 @@
 // winds check: reports the syntax errors, compiler checks, lint findings and formatting of every
 // .winds file. With --fix it first rewrites what it can, and writes the files it changed.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import * as native from './native.js'
-import { describe, files, findComponents, norm, plural, problem } from './project.js'
-
-/** The nearest folder at or above `file`'s with a package.json; its src/components are auto-imported. */
-function projectRoot(file) {
-  for (let dir = path.dirname(path.resolve(file)); ; dir = path.dirname(dir)) {
-    if (existsSync(path.join(dir, 'package.json'))) return dir
-    if (path.dirname(dir) === dir) return process.cwd()
-  }
-}
+import { describe, files, findComponents, norm, plural, problem, projectRoot } from './project.js'
 
 /**
  * The problems in every .winds file under `targets`, after fixing what can be fixed when `fix` is set.
@@ -24,7 +16,7 @@ export function check(targets, { fix = false } = {}) {
   const problems = []
   const all = targets.flatMap(files)
   for (const file of all) {
-    const root = projectRoot(file)
+    const root = projectRoot(path.dirname(file))
     if (!components.has(root)) components.set(root, findComponents(root))
     const source = readFileSync(file, 'utf8')
     const name = norm(path.relative(root, file))

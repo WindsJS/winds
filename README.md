@@ -16,7 +16,7 @@ derived double = count * 2
 </style>
 ```
 
-> **Status: early development.** Nothing is on npm yet. The compiler's DOM output, the runtime, the Vite plugin, `winds dev | build | preview`, `winds check [--fix]`, `winds fmt` and `winds explain` work. See the [roadmap](#roadmap).
+> **Status: early development.** Nothing is on npm yet. The compiler's DOM output with source maps, the runtime, the Vite plugin with hot updates, and the CLI work: `winds dev | build | preview | check [--fix] | fmt | explain | new | make | mcp`. See the [roadmap](#roadmap).
 
 ## Why Winds
 
@@ -63,7 +63,8 @@ Run every check with `bun run verify`. Working with an AI agent? See [AGENTS.md]
 - [x] `winds check --fix`, which rewrites React, Vue, Svelte and Angular habits into Winds
 - [x] Source maps to `.winds` files, and hot updates that keep component state
 - [ ] Stores, file-based routing, server-side rendering and static export
-- [ ] `winds new`, generators, an MCP server and an AI evaluation suite
+- [x] `winds new`, `winds make component` and `winds mcp`, an MCP server for AI agents
+- [ ] Page and store generators, and an AI evaluation suite
 - [ ] Editor extension and published benchmarks
 
 ## License

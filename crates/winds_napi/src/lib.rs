@@ -108,6 +108,12 @@ fn diagnostic(source: &str, d: winds_syntax::Diagnostic) -> Diagnostic {
     }
 }
 
+/// The language reference written for AI agents, `spec/llms.txt`.
+#[napi]
+pub fn docs() -> String {
+    include_str!("../../../spec/llms.txt").to_string()
+}
+
 /// The documentation of a diagnostic code from `spec/ERRORS.md`, for `winds explain`.
 #[napi]
 pub fn explain(code: String) -> Option<String> {

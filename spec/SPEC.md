@@ -176,7 +176,7 @@ Until Phase 3 lands, the project has its own `index.html`, whose script mounts t
 ## 7. Styles
 
 - `<style>` is scoped: selectors only match elements of this component. `:global(.x)` matches anywhere.
-- Global CSS lives in `src/app.css`, which the entry script imports until Phase 3 loads it automatically. `winds new` (Phase 4) sets it up with Tailwind v4's `@import "tailwindcss";`.
+- Global CSS lives in `src/app.css`, which the entry script imports until Phase 3 loads it automatically. `winds new` writes it as plain CSS; a Tailwind template is planned.
 
 ## 8. Project layout
 
@@ -195,7 +195,7 @@ No config file is needed: without a `vite.config`, the `winds` CLI runs Vite wit
 
 ## 9. Tooling
 
-- `winds dev`, `winds build`, `winds preview`: Vite 8 with the Winds plugin.
+- `winds dev [root]`, `winds build [root]`, `winds preview [root]`: Vite 8 with the Winds plugin. They take Vite's `--port`, `--host`, `--open`, `--strictPort`, `--base`, `--mode`, `--outDir` and `--sourcemap`.
 - `winds dev` updates an edited component in place, without a reload. Each mounted instance re-renders and keeps the values of its `state` by name; a renamed `state` starts from its new initial value. The components inside it are created again, so their state starts over. An edit to `<style>` alone swaps the CSS and leaves the DOM as it is.
 - The compiled JS has a source map to the `.winds` file, so the browser's debugger and stack traces show the source. `winds build --sourcemap` writes the maps of a build.
 - `winds check [paths]` checks every `.winds` file under the paths (default: the current folder): syntax, compiler checks, lint rules and formatting. It lists each problem as `file:line:column code message` with its help line, and exits with 1 when there are problems. `--json` prints an array of `{ file, line, column, code, message, help, fixable }` instead; lines and columns start at 1, and `fixable` is there only when it is true.
@@ -204,6 +204,10 @@ No config file is needed: without a `vite.config`, the `winds` CLI runs Vite wit
 - `winds fmt [paths]` formats every `.winds` file under the paths in place. `--check` changes nothing and exits with 1 when a file is not formatted. A file with syntax errors is left as it is and its errors are listed. `--json` prints `{ changed, problems }`.
 - The format has no options: 2-space indent, 100 columns, single quotes and no semicolons in TypeScript. Logic, markup and `<style>` come in that order, a blank line apart. dprint formats the TypeScript and malva the CSS. In markup, the formatter changes only whitespace that renders the same, so a formatted file compiles to the same code; it keeps blank lines between nodes and breaks an element over lines when it is too long or the source broke it.
 - The lint rules (`W04xx`) find habits from React, Vue, Svelte and Angular, such as `className`, `onClick`, `v-if`, `{#each}`, hooks, runes and JSX in markup, and rewrite them into Winds. They also find missing accessibility basics: `alt` on images, text in buttons and links, labels on form fields, and keyboard access for click handlers. A `<script>` or `<template>` wrapper is unwrapped, so a Vue or Svelte component becomes a Winds file.
+- `winds new <folder>` writes a project: `package.json`, `index.html`, `src/main.js`, `src/app.css`, `src/App.winds`, a component, `.gitignore`, and an `AGENTS.md` that holds `llms.txt` for AI agents.
+- `winds make component <Name>` adds `src/components/<Name>.winds` to the project around the current folder. It never replaces a file or reuses a component name.
+- `winds mcp` serves the tools `docs`, `check`, `fmt`, `explain` and `make` to AI agents over MCP (stdio). They act only inside the folder it runs in.
+- `winds help` lists the commands; `winds --version` prints the version.
 - Planned: the type checker in `winds check`.
 - Diagnostics have a stable code (`W0001`…), an exact span, a message, a `help` line and, where possible, fix edits.
 

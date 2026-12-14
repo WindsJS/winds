@@ -4,6 +4,14 @@ import path from 'node:path'
 
 export const norm = (p) => p.replaceAll('\\', '/')
 
+/** The nearest folder at or above `dir` with a package.json, or the current folder. */
+export function projectRoot(dir = '.') {
+  for (dir = path.resolve(dir); ; dir = path.dirname(dir)) {
+    if (existsSync(path.join(dir, 'package.json'))) return dir
+    if (path.dirname(dir) === dir) return process.cwd()
+  }
+}
+
 const SKIP = new Set(['node_modules', 'dist', 'target'])
 
 /** Every .winds file at or under `target`, skipping dependencies, build output and dot folders. */

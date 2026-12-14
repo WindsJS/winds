@@ -23,5 +23,8 @@ export const check = native.check
 /** The file with every safe fix applied and formatted, and the problems left in it. @type {(source: string, filename: string, autoImports?: Record<string, string>) => { code: string, diagnostics: Diagnostic[] }} */
 export const fix = native.fix
 
+/** The language reference written for AI agents (spec/llms.txt). @type {() => string} */
+export const docs = native.docs
+
 /** The documentation of a diagnostic code such as `W0304`, or null for an unknown code. @type {(code: string) => string | null} */
 export const explain = native.explain

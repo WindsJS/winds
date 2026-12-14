@@ -99,3 +99,64 @@ test('winds explain prints the documentation of a code', () => {
   expect(r.code).toBe(0)
   expect(winds(['explain', 'W9999']).code).toBe(1)
 })
+
+test('winds help, --version and an unknown command', () => {
+  expect(winds(['help']).out).toContain('make component <Name>')
+  expect(winds(['check', '--help']).out).toStartWith('Usage: winds <command>')
+  expect(winds(['-v']).out.trim()).toMatch(/^\d+\.\d+\.\d+$/)
+  expect(winds(['nope']).code).toBe(1)
+})
+
+test('winds new writes a project that passes winds check, and winds make adds components to it', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'winds-new-'))
+  try {
+    expect(winds(['new', 'my app'], dir).code).toBe(0)
+    const app = path.join(dir, 'my app')
+    expect(JSON.parse(readFileSync(path.join(app, 'package.json'), 'utf8'))).toMatchObject({ name: 'my-app', scripts: { dev: 'winds dev' } })
+    expect(readFileSync(path.join(app, 'AGENTS.md'), 'utf8')).toContain('# Winds')
+    expect(winds(['new', 'my app'], dir).code).toBe(2)
+
+    expect(winds(['make', 'component', 'Card'], path.join(app, 'src')).out).toBe('Created components/Card.winds\n')
+    expect(winds(['make', 'component', 'Card'], app).code).toBe(2)
+    expect(winds(['make', 'component', 'card'], app).code).toBe(2)
+    expect(winds(['make', 'page', 'Home'], app).code).toBe(1)
+
+    const check = winds(['check', '--json'], app)
+    expect(JSON.parse(check.out)).toEqual([])
+    expect(check.code).toBe(0)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('winds mcp answers MCP requests over stdio', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'winds-mcp-'))
+  try {
+    writeFileSync(path.join(dir, 'package.json'), '{}')
+    writeFileSync(path.join(dir, 'App.winds'), '<p class="a" className="b">hi</p>\n')
+    const requests = [
+      { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } },
+      { method: 'notifications/initialized' },
+      { id: 2, method: 'tools/list' },
+      { id: 3, method: 'tools/call', params: { name: 'check', arguments: {} } },
+      { id: 4, method: 'tools/call', params: { name: 'fmt', arguments: { paths: ['..'] } } },
+      { id: 5, method: 'tools/call', params: { name: 'docs' } },
+      { id: 6, method: 'nope' },
+    ]
+    const p = Bun.spawn([process.execPath, cli, 'mcp'], { cwd: dir, stdin: 'pipe', stdout: 'pipe' })
+    p.stdin.write(requests.map((r) => JSON.stringify({ jsonrpc: '2.0', ...r }) + '\n').join(''))
+    p.stdin.end()
+    const replies = (await new Response(p.stdout).text()).trim().split('\n').map((l) => JSON.parse(l))
+    const by = Object.fromEntries(replies.map((r) => [r.id, r]))
+
+    expect(replies).toHaveLength(6)
+    expect(by[1].result).toMatchObject({ protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'winds' } })
+    expect(by[2].result.tools.map((t: any) => t.name)).toEqual(['docs', 'check', 'fmt', 'explain', 'make'])
+    expect(JSON.parse(by[3].result.content[0].text).problems).toContainEqual(expect.objectContaining({ file: 'App.winds', fixable: true }))
+    expect(by[4].result).toMatchObject({ isError: true, content: [{ text: '.. is outside the project.' }] })
+    expect(by[5].result.content[0].text).toStartWith('# Winds')
+    expect(by[6].error.code).toBe(-32601)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
