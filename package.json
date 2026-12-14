@@ -10,7 +10,8 @@
     "e2e": "playwright test -c e2e",
     "e2e:install": "playwright install --only-shell chromium && node scripts/obscura.js",
     "eval": "bun bench/ai-eval/run.js",
-    "verify": "cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && bun run test && bun run e2e"
+    "size": "node scripts/size.js",
+    "verify": "cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && bun run test && bun run size && bun run e2e"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.21.0",

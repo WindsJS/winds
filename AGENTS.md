@@ -4,7 +4,7 @@ Winds is a compiled front-end framework: a `.winds` file goes through a Rust com
 
 ## Done means `bun run verify` passes
 
-`bun run verify` checks formatting, runs clippy with warnings as errors, runs the Rust tests, rebuilds the native addon, runs the Bun tests, then runs the browser tests in `e2e/` (`bun run e2e`). Fix formatting with `cargo fmt`.
+`bun run verify` checks formatting, runs clippy with warnings as errors, runs the Rust tests, rebuilds the native addon, runs the Bun tests, checks the size budget of the examples (`bun run size`), then runs the browser tests in `e2e/` (`bun run e2e`). Fix formatting with `cargo fmt`.
 
 - The Bun tests and the Vite plugin load the compiler through the native addon in `packages/windsjs/native/` (gitignored). After any Rust change, rebuild it with `bun run build:native`; `verify` does this for you.
 - On Windows the addon copy fails while a dev server or test run has it loaded. Stop that process first.
