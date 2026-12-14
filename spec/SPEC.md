@@ -58,7 +58,7 @@ The logic is TypeScript plus four keywords. Everything else is plain TypeScript.
 
 - `{expr}` inserts any expression as text. `null`, `undefined` and `false` print nothing.
 - Raw HTML is never inserted from text. Use the `innerHTML={html}` property when you trust the HTML.
-- Whitespace between tags that contains a line break is removed. Other runs of whitespace collapse to one space. `<pre>` and `<textarea>` keep their whitespace.
+- Whitespace at the start and end of an element, a block body or the file is removed, so `<p> Hi </p>` renders `Hi`; write `Hello <b>world</b>`, not `Hello<b> world</b>`. Whitespace between tags that contains a line break is removed. Other runs of whitespace collapse to one space. `<pre>` and `<textarea>` keep their whitespace.
 - Comments use `<!-- -->` and are removed from the output.
 
 ### Attributes

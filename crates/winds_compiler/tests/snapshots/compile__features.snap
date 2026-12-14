@@ -5,7 +5,7 @@ expression: snap
 import Card from "/src/components/Card.winds";
 import { format } from "~/lib/format";
 import * as $ from "windsjs/internal";
-const $$t1 = $.template("<section><h2 title=\"Greeting &amp; more\" class=\"w-1x6nvhh\"> </h2><button class=\"w-1x6nvhh\">Toggle</button><input class=\"w-1x6nvhh\"><dialog class=\"w-1x6nvhh\">Hello <b class=\"w-1x6nvhh\"> </b>!</dialog><!><!><!><!><!></section>", 1);
+const $$t1 = $.template("<section><h2 title=\"Greeting &amp; more\" class=\"w-1x6nvhh\"> </h2><button class=\"w-1x6nvhh\">Toggle</button><input class=\"w-1x6nvhh\"><dialog class=\"w-1x6nvhh\">Hello <b class=\"w-1x6nvhh\"> </b>!</dialog><!><!><a href=\"/home\" data-tip=\"say &quot;hi&quot;\" class=\"w-1x6nvhh\">Home</a><!><!><!></section>", 1);
 const $$t15 = $.template("<small class=\"w-1x6nvhh\"> </small>", 1);
 const $$t18 = $.template("<p class=\"w-1x6nvhh\">Body</p>", 1);
 const $$t20 = $.template("Fallback");
@@ -39,7 +39,7 @@ export default function features($$props) {
 	const $$n9 = $$n8.firstChild;
 	const $$n10 = $$n7.nextSibling;
 	const $$n11 = $$n10.nextSibling;
-	const $$n12 = $$n11.nextSibling;
+	const $$n12 = $$n11.nextSibling.nextSibling;
 	const $$n13 = $$n12.nextSibling;
 	const $$n14 = $$n13.nextSibling;
 	$.listen(window, "keydown", (event) => {

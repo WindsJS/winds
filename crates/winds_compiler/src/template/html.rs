@@ -55,7 +55,11 @@ impl Gen<'_> {
                             out.push_str(&format!("class=\"{} {c}\"", text.trim()));
                         }
                         (Some(c), "class", _) => out.push_str(&format!("class=\"{c}\"")),
-                        _ => out.push_str(a.span.of(self.src)),
+                        // Quoted one way, so the output does not depend on how the source quotes it.
+                        (_, _, AttrValue::Text(sp)) => {
+                            out.push_str(&format!("{name}=\"{}\"", sp.of(self.src).replace('"', "&quot;")))
+                        }
+                        _ => out.push_str(name),
                     }
                 }
                 AttrKind::Shorthand(sp) if sp.of(self.src) == "class" => has_class = true,
@@ -111,33 +115,9 @@ pub(super) fn decode(s: &str) -> String {
     out
 }
 
-/// Collapses each whitespace run to one space.
-pub(super) fn collapse(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut ws = false;
-    for c in s.chars() {
-        if c.is_ascii_whitespace() {
-            if !ws {
-                out.push(' ');
-            }
-            ws = true;
-        } else {
-            out.push(c);
-            ws = false;
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn whitespace() {
-        assert_eq!(collapse("\n  Hello\n  world  \n"), " Hello world ");
-        assert_eq!(collapse("x"), "x");
-    }
 
     #[test]
     fn entities() {

@@ -1,23 +1,20 @@
 //! The template tree: markup lowered to the nodes the `<template>` holds. Blocks and
 //! dynamic components become anchors, and the whitespace rules are applied here.
 
-use winds_syntax::{AttrKind, Element, Node, Part, SnippetBlock, Span, Text};
+use winds_syntax::whitespace::{self, keeps_whitespace};
+use winds_syntax::{AttrKind, Element, Node, Part, SnippetBlock, Text};
 
 use super::Gen;
 use super::components::is_component;
 use super::element::{is_directive, is_dynamic};
-use super::html::collapse;
+
+/// Dynamic text part after whitespace handling.
+pub(super) use winds_syntax::whitespace::Piece as P;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Ns {
     Html,
     Svg,
-}
-
-/// Dynamic text part after whitespace handling.
-pub(super) enum P {
-    Text(String),
-    Expr(Span),
 }
 
 /// One node of the template being built.
@@ -65,21 +62,6 @@ pub(super) fn needs_var(t: &TN) -> bool {
 
 pub(super) fn is_dyn(parts: &[P]) -> bool {
     parts.iter().any(|p| matches!(p, P::Expr(_)))
-}
-
-fn is_blank(t: &Text, src: &str) -> bool {
-    t.parts.iter().all(|p| matches!(p, Part::Text(_))) && t.span.of(src).bytes().all(|c| c.is_ascii_whitespace())
-}
-
-/// Nodes that count as neighbours for whitespace: not comments, snippets,
-/// `<window>`/`<document>` or whitespace-only text.
-fn visible(n: &Node, src: &str) -> bool {
-    match n {
-        Node::Comment(_) | Node::Snippet(_) => false,
-        Node::Element(e) => e.name != "window" && e.name != "document",
-        Node::Text(t) => !is_blank(t, src),
-        _ => true,
-    }
 }
 
 /// Merges neighbouring text into one node, so the browser parses the
@@ -143,9 +125,9 @@ impl<'a> Gen<'a> {
                             "foreignObject" => Ns::Html,
                             _ => ns,
                         };
-                        let raw = matches!(name, "pre" | "textarea" | "script" | "style");
                         let mut kids = Vec::new();
-                        self.lower(&el.children, kid_ns, keep_ws || raw, &mut kids, snippets, targets);
+                        let keep_ws = keep_ws || keeps_whitespace(name);
+                        self.lower(&el.children, kid_ns, keep_ws, &mut kids, snippets, targets);
                         fix(&mut kids, false);
                         K::El { el, kids, ns: kid_ns }
                     }
@@ -156,35 +138,16 @@ impl<'a> Gen<'a> {
         }
     }
 
-    /// Whitespace rules (as Vue's `condense`): runs become one space; whitespace-only
-    /// text is dropped at the edges and between two tags when it holds a newline.
+    /// The text as written inside `<pre>` and the like, and by the whitespace rules elsewhere.
     fn text_parts(&self, nodes: &[Node], i: usize, t: &Text, keep_ws: bool) -> Option<Vec<P>> {
-        let raw = t.span.of(self.src);
-        if keep_ws {
-            return Some(
-                t.parts
-                    .iter()
-                    .map(|p| match p {
-                        Part::Text(s) => P::Text(s.of(self.src).to_string()),
-                        Part::Expr(e) => P::Expr(*e),
-                    })
-                    .collect(),
-            );
-        }
-        if is_blank(t, self.src) {
-            let prev = nodes[..i].iter().rev().find(|n| visible(n, self.src));
-            let next = nodes[i + 1..].iter().find(|n| visible(n, self.src));
-            let tag = |n: &Node| !matches!(n, Node::Text(_));
-            return match (prev, next) {
-                (Some(a), Some(b)) if !(raw.contains('\n') && tag(a) && tag(b)) => Some(vec![P::Text(" ".into())]),
-                _ => None,
-            };
+        if !keep_ws {
+            return whitespace::render(nodes, i, self.src);
         }
         Some(
             t.parts
                 .iter()
                 .map(|p| match p {
-                    Part::Text(s) => P::Text(collapse(s.of(self.src))),
+                    Part::Text(s) => P::Text(s.of(self.src).to_string()),
                     Part::Expr(e) => P::Expr(*e),
                 })
                 .collect(),

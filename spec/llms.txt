@@ -66,6 +66,7 @@ effect { if (editing) document.title = draft }
 - `class` takes a string, an array or an object: `class={['btn', { active: on }]}`. `style` takes a string or an object: `style={{ color, fontSize: size + 'px' }}`.
 - `ref={el}` assigns the DOM element to `el`, a `state` or a `let`.
 - Comments are `<!-- -->`.
+- Whitespace at the start and end of an element or block is removed: write `Hello <b>world</b>`, not `Hello<b> world</b>`.
 
 ### Events
 

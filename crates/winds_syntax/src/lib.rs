@@ -9,6 +9,7 @@ mod dump;
 pub mod js;
 mod logic;
 mod markup;
+pub mod whitespace;
 
 pub use ast::*;
 pub use dump::dump;
