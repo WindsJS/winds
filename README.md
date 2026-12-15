@@ -120,6 +120,29 @@ Every answer that failed on the first try failed only on formatting (W0401), whi
 - [x] A js-framework-benchmark entry
 - [x] A VS Code extension, and `winds lsp`, a language server for any editor
 - [x] Components of React, Vue, Svelte and Ripple in Winds markup
+- [ ] The first release, on npm and GitHub: on hold
+
+Next, most needed first in each area:
+
+- **App:**
+  - [ ] Server-only `load`, server routes (`GET` and `POST` exports) and form actions
+  - [ ] `redirect`, layout guards, a request hook, and environment variables split into public and private
+  - [ ] Data refresh after a change, signed-cookie sessions and CSRF protection
+  - [ ] Link prefetch, streaming server-side rendering, and per-page static or server rendering
+- **Runtime:**
+  - [ ] `@try` and `@catch` around markup that can throw
+  - [ ] `context<T>()`, for values passed down the component tree
+  - [ ] Enter and leave transitions
+  - [ ] Reactive `Map`, `Set` and `Date`
+- **Tooling:**
+  - [ ] Prebuilt compiler binaries for each platform, a WebAssembly fallback, and a release pipeline on GitHub-hosted runners
+  - [ ] Editor completions from TypeScript 7, and the extension on the VS Code Marketplace and Open VSX
+  - [ ] A docs site with a tutorial
+  - [ ] Component tests: `render()` from `windsjs/testing`, for Vitest and Bun
+  - [ ] `npm create winds`
+  - [ ] Contributing guide, code of conduct, security policy and issue templates
+- **Speed:**
+  - [ ] Compile a component in about 0.1 ms on one thread: parse the module once, not twice
 
 ## License
 
