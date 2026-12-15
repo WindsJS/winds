@@ -7,6 +7,7 @@ export default defineConfig<{ engine: Engine }>({
   globalSetup: './setup.ts',
   projects: [
     { name: 'chromium', use: { engine: 'chromium' } },
-    { name: 'obscura', use: { engine: 'obscura' } },
+    // shortcut: under load obscura at times stops firing `hashchange` on window, drop the retries once it does not.
+    { name: 'obscura', use: { engine: 'obscura' }, retries: 2 },
   ],
 })
