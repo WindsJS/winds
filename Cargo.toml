@@ -6,7 +6,7 @@ members = ["crates/*"]
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/mysbryce/winds"
+repository = "https://github.com/WindsJS/winds"
 
 [workspace.dependencies]
 # oxc follows dprint-plugin-typescript, so the addon carries one copy of the parser.

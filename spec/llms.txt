@@ -2,7 +2,7 @@
 
 > Winds is a compiled front-end framework. A `.winds` file is one component: TypeScript logic, then HTML markup with `{expressions}` and `@` blocks, then an optional scoped `<style>`. The compiler outputs DOM code that fine-grained signals update. No virtual DOM, no hooks, no `.value`, no wrapper tags.
 
-Write only the forms on this page. The full spec is https://github.com/mysbryce/winds/blob/main/spec/SPEC.md.
+Write only the forms on this page. The full spec is https://github.com/WindsJS/winds/blob/main/spec/SPEC.md.
 
 ## A component
 

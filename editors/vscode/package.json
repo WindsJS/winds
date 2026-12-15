@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "publisher": "mysbryce",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/mysbryce/winds", "directory": "editors/vscode" },
+  "repository": { "type": "git", "url": "https://github.com/WindsJS/winds", "directory": "editors/vscode" },
   "engines": { "vscode": "^1.91.0" },
   "categories": ["Programming Languages", "Formatters", "Linters"],
   "main": "./extension.js",

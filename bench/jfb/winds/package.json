@@ -6,9 +6,9 @@
   "description": "Winds keyed entry for js-framework-benchmark",
   "js-framework-benchmark": {
     "frameworkVersionFromPackage": "windsjs",
-    "frameworkHomeURL": "https://github.com/mysbryce/winds",
+    "frameworkHomeURL": "https://github.com/WindsJS/winds",
     "language": "TypeScript",
-    "repoURL": "https://github.com/mysbryce/winds"
+    "repoURL": "https://github.com/WindsJS/winds"
   },
   "scripts": {
     "build-prod": "winds build"
