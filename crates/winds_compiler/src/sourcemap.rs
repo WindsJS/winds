@@ -47,16 +47,22 @@ pub fn compose(
 struct Lines<'a> {
     text: &'a str,
     starts: Vec<usize>,
+    /// In ASCII text a column is a byte count, so no line is walked.
+    ascii: bool,
 }
 
 impl<'a> Lines<'a> {
     fn new(text: &'a str) -> Self {
         let starts = std::iter::once(0).chain(text.match_indices('\n').map(|(i, _)| i + 1)).collect();
-        Self { text, starts }
+        Self { text, starts, ascii: text.is_ascii() }
     }
 
     fn offset(&self, line: u32, col: u32) -> Option<usize> {
         let start = *self.starts.get(line as usize)?;
+        if self.ascii {
+            let end = self.starts.get(line as usize + 1).map_or(self.text.len(), |&e| e - 1);
+            return (start + col as usize <= end).then_some(start + col as usize);
+        }
         let mut units = 0;
         for (i, c) in self.text[start..].char_indices() {
             if units >= col || c == '\n' {
@@ -70,6 +76,9 @@ impl<'a> Lines<'a> {
     fn position(&self, offset: usize) -> (u32, u32) {
         let line = self.starts.partition_point(|&s| s <= offset) - 1;
         let start = self.starts[line];
+        if self.ascii {
+            return (line as u32, (offset - start) as u32);
+        }
         let col = self.text.get(start..offset).map_or(0, |s| s.encode_utf16().count());
         (line as u32, col as u32)
     }
