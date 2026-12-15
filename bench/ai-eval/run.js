@@ -1,7 +1,10 @@
 // The AI eval: a model answers each task with spec/llms.txt as its only guide, then `winds check`
 // grades the answer as written (first try) and after `winds check --fix`.
 // Run: bun run eval [task-id…]. It writes each answer's project and report.json to bench/ai-eval/out/.
+// With `--codex <model> [--effort <level>]` the Codex CLI answers instead of the Claude API.
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { check } from '../../packages/windsjs/src/check.js'
@@ -44,11 +47,20 @@ export function grade(dir, task, files) {
   return { first, fixed: first.length ? lines(check([dir], { fix: true }).problems) : first }
 }
 
+/** The Codex CLI: $CODEX, else the standalone install, else `codex` on the PATH. */
+function codexBin() {
+  const standalone = path.join(os.homedir(), '.codex/packages/standalone/current/bin', process.platform === 'win32' ? 'codex.exe' : 'codex')
+  return process.env.CODEX ?? (fs.existsSync(standalone) ? standalone : 'codex')
+}
+
 if (import.meta.main) {
-  const { default: Anthropic } = await import('@anthropic-ai/sdk')
-  const client = new Anthropic()
+  const args = process.argv.slice(2)
+  const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
+  const codex = flag('--codex')
+  const effort = flag('--effort') ?? 'medium'
   const llms = fs.readFileSync(path.join(here, '../../spec/llms.txt'), 'utf8')
-  const picked = process.argv.length > 2 ? tasks.filter((t) => process.argv.includes(t.id)) : tasks
+  const ids = args.filter((a) => tasks.some((t) => t.id === a))
+  const picked = ids.length ? tasks.filter((t) => ids.includes(t.id)) : tasks
   const out = path.join(here, 'out')
   const tokens = { input: 0, cached: 0, output: 0 }
   const schema = {
@@ -69,8 +81,9 @@ if (import.meta.main) {
   }
 
   /** The model's files for a task, or why there are none. Any other error, such as no credentials, stops the run. */
-  async function ask(task) {
-    const message = await client.beta.messages
+  async function askClaude(task) {
+    const { default: Anthropic } = await import('@anthropic-ai/sdk')
+    const message = await new Anthropic().beta.messages
       .stream({
         model: MODEL,
         max_tokens: 64000,
@@ -94,6 +107,42 @@ if (import.meta.main) {
     }
   }
 
+  /** The same ask through `codex exec`, run in an empty read-only folder so the agent sees only the prompt. */
+  async function askCodex(task) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `winds-eval-${task.id}-`))
+    const [work, shape, last] = ['work', 'schema.json', 'answer.json'].map((f) => path.join(tmp, f))
+    fs.mkdirSync(work)
+    fs.writeFileSync(shape, JSON.stringify(schema))
+    const model = `${codex} (${effort}, Codex CLI)`
+    try {
+      const flags = ['-m', codex, '-c', `model_reasoning_effort=${effort}`, '-s', 'read-only', '-C', work]
+      const clean = ['--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--json']
+      const child = spawn(codexBin(), ['exec', ...flags, ...clean, '--output-schema', shape, '-o', last, '-'])
+      let events = ''
+      let log = ''
+      child.stdout.on('data', (d) => (events += d))
+      child.stderr.on('data', (d) => (log += d))
+      child.stdin.end(`${llms}\n\n${prompt(task)}`)
+      const code = await new Promise((done, fail) => child.on('close', done).on('error', fail))
+      for (const line of events.split('\n')) {
+        const usage = line.includes('"turn.completed"') && JSON.parse(line).usage
+        if (!usage) continue
+        tokens.input += usage.input_tokens - (usage.cached_input_tokens ?? 0)
+        tokens.cached += usage.cached_input_tokens ?? 0
+        tokens.output += usage.output_tokens
+      }
+      if (code !== 0) return { model, error: `codex exited with ${code}: ${log.trim().split('\n').pop()}` }
+      try {
+        return { model, files: Object.fromEntries(JSON.parse(fs.readFileSync(last, 'utf8')).files.map((f) => [f.path, f.content])) }
+      } catch {
+        return { model, error: 'the answer is not the JSON asked for' }
+      }
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true })
+    }
+  }
+
+  const ask = codex ? askCodex : askClaude
   // Four requests at a time; grading runs after, one project at a time, since tsc blocks.
   const answers = new Map()
   const queue = [...picked]
@@ -119,6 +168,6 @@ if (import.meta.main) {
   console.log(`\nFirst try: ${share(passed('first'))}. After --fix: ${share(passed('fixed'))}.`)
   console.log(`Tokens: ${tokens.input} in, ${tokens.cached} read from cache, ${tokens.output} out.`)
   fs.mkdirSync(out, { recursive: true })
-  fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ model: MODEL, date: new Date().toISOString(), tokens, results }, null, 2))
+  fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ model: codex ? `${codex} (${effort})` : MODEL, date: new Date().toISOString(), tokens, results }, null, 2))
   process.exitCode = passed('fixed') >= TARGET * results.length ? 0 : 1
 }

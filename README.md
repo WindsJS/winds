@@ -92,6 +92,16 @@ The js-framework-benchmark keyed entry in `bench/jfb/winds`, timed against the b
 
 The goal is to be within 10% of vanilla JS. Run it with `node bench/jfb/run.js`, after `bun run e2e:install`.
 
+### AI eval
+
+A model does the 20 tasks in `bench/ai-eval/tasks.js` with `spec/llms.txt` as its only guide, and `winds check` grades each answer as written, then after `winds check --fix`. December 2026:
+
+| Model | First try | After `--fix` |
+|---|---:|---:|
+| gpt-6.3-astra, medium effort, through the Codex CLI | 10/20 | 20/20 |
+
+Every answer that failed on the first try failed only on formatting (W0401), which `--fix` rewrites. The goal is 90% after `--fix`. Run it with `bun run eval`, which uses the Claude API, or `bun run eval --codex <model> --effort <level>`.
+
 ## Roadmap
 
 - [x] Language spec, `llms.txt` and parser
