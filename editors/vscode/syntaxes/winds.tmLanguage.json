@@ -1,0 +1,209 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Winds",
+  "scopeName": "source.winds",
+  "fileTypes": ["winds"],
+  "patterns": [{ "include": "#logic" }, { "include": "#markup" }],
+  "injections": {
+    "L:meta.embedded.block.logic.winds -comment -string": {
+      "patterns": [{ "include": "#declaration" }, { "include": "#effect" }]
+    }
+  },
+  "repository": {
+    "logic": {
+      "comment": "TypeScript up to the first line that starts with a tag, a comment or a block, where the compiler ends it too.",
+      "begin": "\\A(?![ \\t]*(?:<(?:[A-Za-z>]|!--)|@(?:if|for|switch|await|snippet|render)(?![\\w$])))",
+      "end": "^(?=[ \\t]*(?:<(?:[A-Za-z>]|!--)|@(?:if|for|switch|await|snippet|render)(?![\\w$])))",
+      "contentName": "meta.embedded.block.logic.winds",
+      "patterns": [{ "include": "source.ts" }]
+    },
+    "declaration": {
+      "patterns": [
+        {
+          "name": "meta.var.expr.winds",
+          "begin": "^\\s*(derived)\\s+(?=[\\p{L}_$])",
+          "beginCaptures": { "1": { "name": "storage.type.winds" } },
+          "end": "(?=;|$)",
+          "patterns": [
+            { "include": "source.ts#var-single-const" },
+            { "include": "source.ts#variable-initializer" },
+            { "include": "source.ts#comment" }
+          ]
+        },
+        {
+          "name": "meta.var.expr.winds",
+          "begin": "^\\s*(state|prop)\\s+(?=(?:\\.\\.\\.)?[\\p{L}_$])",
+          "beginCaptures": { "1": { "name": "storage.type.winds" } },
+          "end": "(?=;|$)",
+          "patterns": [
+            { "match": "\\.\\.\\.", "name": "keyword.operator.spread.ts" },
+            {
+              "match": "([\\p{L}_$][\\p{L}\\p{N}_$]*)(\\?)(?=\\s*:)",
+              "captures": {
+                "1": { "name": "meta.definition.variable.ts variable.other.readwrite.ts" },
+                "2": { "name": "keyword.operator.optional.ts" }
+              }
+            },
+            { "include": "source.ts#type-annotation" },
+            { "include": "source.ts#var-single-variable" },
+            { "include": "source.ts#variable-initializer" },
+            { "include": "source.ts#comment" }
+          ]
+        }
+      ]
+    },
+    "effect": {
+      "match": "^\\s*(effect)(?=\\s*\\{)",
+      "captures": { "1": { "name": "keyword.control.effect.winds" } }
+    },
+    "markup": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#style" },
+        { "include": "#snippet" },
+        { "include": "#block" },
+        { "include": "#render" },
+        { "include": "#tag" },
+        { "include": "#interpolation" },
+        { "include": "#entity" }
+      ]
+    },
+    "comment": {
+      "name": "comment.block.winds",
+      "begin": "<!--",
+      "end": "-->",
+      "captures": { "0": { "name": "punctuation.definition.comment.winds" } }
+    },
+    "style": {
+      "begin": "(<)(style)(?![\\w:-])",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.winds" },
+        "2": { "name": "entity.name.tag.winds" }
+      },
+      "end": "(</)(style)\\s*(>)",
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.winds" },
+        "2": { "name": "entity.name.tag.winds" },
+        "3": { "name": "punctuation.definition.tag.end.winds" }
+      },
+      "patterns": [
+        {
+          "begin": ">",
+          "beginCaptures": { "0": { "name": "punctuation.definition.tag.end.winds" } },
+          "end": "(?=</style\\s*>)",
+          "contentName": "meta.embedded.block.css",
+          "patterns": [{ "include": "source.css" }]
+        },
+        { "include": "#attributes" }
+      ]
+    },
+    "snippet": {
+      "begin": "(?<![\\w$@])(@snippet)\\s+([\\p{L}_$][\\p{L}\\p{N}_$]*)",
+      "beginCaptures": {
+        "1": { "name": "keyword.control.flow.winds" },
+        "2": { "name": "entity.name.function.winds" }
+      },
+      "end": "\\}",
+      "endCaptures": { "0": { "name": "punctuation.definition.block.end.winds" } },
+      "patterns": [{ "include": "source.ts#function-parameters" }, { "include": "#block-body" }]
+    },
+    "block": {
+      "begin": "(?<![\\w$@])@(?:if|else\\s+if|else|for|empty|switch|case|default|await|then|catch)(?![\\w$])",
+      "beginCaptures": { "0": { "name": "keyword.control.flow.winds" } },
+      "end": "\\}",
+      "endCaptures": { "0": { "name": "punctuation.definition.block.end.winds" } },
+      "patterns": [{ "include": "#block-head" }, { "include": "#block-body" }]
+    },
+    "block-head": {
+      "begin": "\\(",
+      "beginCaptures": { "0": { "name": "meta.brace.round.ts" } },
+      "end": "\\)",
+      "endCaptures": { "0": { "name": "meta.brace.round.ts" } },
+      "contentName": "meta.embedded.expression.winds",
+      "patterns": [
+        { "match": "(?<![\\w$.])of(?![\\w$])", "name": "keyword.operator.expression.of.ts" },
+        {
+          "match": "(;)\\s*(key|index)(?![\\w$])",
+          "captures": {
+            "1": { "name": "punctuation.terminator.statement.ts" },
+            "2": { "name": "keyword.control.winds" }
+          }
+        },
+        { "include": "source.ts#expression" }
+      ]
+    },
+    "block-body": {
+      "begin": "\\{",
+      "beginCaptures": { "0": { "name": "punctuation.definition.block.begin.winds" } },
+      "end": "(?=\\})",
+      "patterns": [{ "include": "#markup" }]
+    },
+    "render": {
+      "begin": "(?<![\\w$@])@render(?![\\w$])",
+      "beginCaptures": { "0": { "name": "keyword.control.flow.winds" } },
+      "end": "(?<=\\))|$",
+      "contentName": "meta.embedded.expression.winds",
+      "patterns": [{ "include": "source.ts#expression" }]
+    },
+    "tag": {
+      "patterns": [
+        {
+          "match": "(</)([A-Za-z][\\w.:-]*)?\\s*(>)",
+          "captures": {
+            "1": { "name": "punctuation.definition.tag.begin.winds" },
+            "2": { "patterns": [{ "include": "#tag-name" }] },
+            "3": { "name": "punctuation.definition.tag.end.winds" }
+          }
+        },
+        {
+          "name": "meta.tag.winds",
+          "begin": "(<)([A-Za-z][\\w.:-]*)?(?=[\\s/>]|$)",
+          "beginCaptures": {
+            "1": { "name": "punctuation.definition.tag.begin.winds" },
+            "2": { "patterns": [{ "include": "#tag-name" }] }
+          },
+          "end": "/?>",
+          "endCaptures": { "0": { "name": "punctuation.definition.tag.end.winds" } },
+          "patterns": [{ "include": "#attributes" }]
+        }
+      ]
+    },
+    "tag-name": {
+      "patterns": [
+        { "match": "[A-Z][\\w.]*", "name": "support.class.component.winds" },
+        { "match": "[a-z][\\w.:-]*", "name": "entity.name.tag.winds" }
+      ]
+    },
+    "attributes": {
+      "patterns": [
+        { "include": "#interpolation" },
+        { "match": "[^\\s\"'<>/={}]+", "name": "entity.other.attribute-name.winds" },
+        { "match": "=", "name": "punctuation.separator.key-value.winds" },
+        {
+          "name": "string.quoted.double.winds",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [{ "include": "#interpolation" }, { "include": "#entity" }]
+        },
+        {
+          "name": "string.quoted.single.winds",
+          "begin": "'",
+          "end": "'",
+          "patterns": [{ "include": "#interpolation" }, { "include": "#entity" }]
+        }
+      ]
+    },
+    "interpolation": {
+      "begin": "\\{",
+      "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.winds" } },
+      "end": "\\}",
+      "endCaptures": { "0": { "name": "punctuation.section.embedded.end.winds" } },
+      "contentName": "meta.embedded.expression.winds",
+      "patterns": [{ "include": "source.ts#expression" }]
+    },
+    "entity": {
+      "match": "&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#x[0-9A-Fa-f]+);",
+      "name": "constant.character.entity.winds"
+    }
+  }
+}

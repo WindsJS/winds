@@ -10,3 +10,4 @@ e2e/.hmr/
 bench/ai-eval/out/
 test-results/
 playwright-report/
+*.vsix

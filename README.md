@@ -49,6 +49,7 @@ bun run dev
 | `crates/winds_lint` | Lint rules and their fixes, behind `winds check` |
 | `crates/winds_napi` | Node addon that exposes the compiler |
 | `packages/windsjs` | Runtime, Vite plugin and the `winds` CLI (npm name `windsjs`) |
+| `editors/vscode` | The VS Code extension: highlighting, plus the problems, formatting and fixes of `winds lsp` |
 | `examples/` | `counter`, `todomvc` and `blog` |
 | `bench/size` | The counter and TodoMVC in Svelte, Solid and Vue Vapor, to compare sizes |
 | `bench/jfb` | A [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) keyed entry, and a script that times it against vanilla JS |
@@ -106,7 +107,7 @@ The goal is to be within 10% of vanilla JS. Run it with `node bench/jfb/run.js`,
 - [x] An AI evaluation suite: `bun run eval`
 - [x] Size and compile-time benchmarks
 - [x] A js-framework-benchmark entry
-- [ ] Editor extension
+- [x] A VS Code extension, and `winds lsp`, a language server for any editor
 
 ## License
 

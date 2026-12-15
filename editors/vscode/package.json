@@ -1,0 +1,37 @@
+{
+  "name": "winds",
+  "displayName": "Winds",
+  "description": "Highlighting, problems, formatting and quick fixes for .winds files",
+  "version": "0.1.0",
+  "publisher": "mysbryce",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/mysbryce/winds", "directory": "editors/vscode" },
+  "engines": { "vscode": "^1.91.0" },
+  "categories": ["Programming Languages", "Formatters", "Linters"],
+  "main": "./extension.js",
+  "files": ["extension.js", "language-configuration.json", "syntaxes", "README.md", "LICENSE"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "winds",
+        "aliases": ["Winds"],
+        "extensions": [".winds"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "winds",
+        "scopeName": "source.winds",
+        "path": "./syntaxes/winds.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.logic.winds": "typescript",
+          "meta.embedded.block.css": "css"
+        }
+      }
+    ]
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
+  }
+}
