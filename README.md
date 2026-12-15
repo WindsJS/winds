@@ -22,6 +22,7 @@ derived double = count * 2
 
 - **Write less.** TypeScript plus four keywords (`prop`, `state`, `derived`, `effect`), `@if`/`@for`/`@switch`/`@await` blocks, and HTML-style events and bindings. Components in `src/components/` need no import.
 - **One way per task.** The whole language fits in [`spec/llms.txt`](spec/llms.txt), about 2,000 tokens, small enough for an AI agent to keep in context. [`spec/SPEC.md`](spec/SPEC.md) is the full spec.
+- **Bring your components.** A component written for React, Vue, Svelte or Ripple is a tag in Winds markup: import it from its `.tsx`, `.vue`, `.svelte` or `.tsrx` file and pass it state, callbacks and children.
 - **Errors that say what to do.** Every diagnostic has a stable code (`W0304`), an exact location and a help line.
 - **Small output.** Static HTML is cloned from templates, and only the nodes that read state update. A hello world with state ships 2.78 KB of JavaScript (gzip), TodoMVC 5.75 KB (Vite 8 production build, December 2026): under a third of the same apps in Svelte, Solid or Vue Vapor ([benchmarks](#benchmarks)). `bun run size` fails when they pass 3 KB and 7 KB.
 - **Fast builds.** The Rust compiler turns a component into DOM code and a source map in about 0.2 ms on one thread (`cargo bench -p winds_compiler`, December 2026).
@@ -50,7 +51,7 @@ bun run dev
 | `crates/winds_napi` | Node addon that exposes the compiler |
 | `packages/windsjs` | Runtime, Vite plugin and the `winds` CLI (npm name `windsjs`) |
 | `editors/vscode` | The VS Code extension: highlighting, plus the problems, formatting and fixes of `winds lsp` |
-| `examples/` | `counter`, `todomvc` and `blog` |
+| `examples/` | `counter`, `todomvc`, `blog`, and `interop`, a page with React, Vue, Svelte and Ripple components |
 | `bench/size` | The counter and TodoMVC in Svelte, Solid and Vue Vapor, to compare sizes |
 | `bench/jfb` | A [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) keyed entry, a script that times it against vanilla JS, and the benchmark itself as a submodule |
 | `bench/ai-eval` | The AI eval: 20 tasks a model answers with `llms.txt` as its only guide, graded by `winds check` |
@@ -118,6 +119,7 @@ Every answer that failed on the first try failed only on formatting (W0401), whi
 - [x] Size and compile-time benchmarks
 - [x] A js-framework-benchmark entry
 - [x] A VS Code extension, and `winds lsp`, a language server for any editor
+- [x] Components of React, Vue, Svelte and Ripple in Winds markup
 
 ## License
 

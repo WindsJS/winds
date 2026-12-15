@@ -41,6 +41,9 @@ impl Module {
             true => "import * as $ from 'windsjs/internal/server';\n",
             false => "import * as $ from 'windsjs/internal';\n",
         };
+        for f in &generator.frameworks {
+            text += &format!("import {{ {f} as $${f} }} from 'windsjs/{f}';\n");
+        }
         // The server keeps no state between renders, so it never hot-updates.
         let hmr = opts.hmr && !opts.ssr;
         text += &generator.hoisted;

@@ -123,6 +123,30 @@ The target of a binding must be assignable: a `state`, a prop, or a member such 
   ```
   A `@snippet` written at the top level of the markup is local to the file and can be rendered with `@render` anywhere in it.
 
+### Components of other frameworks
+
+A component imported from a `.jsx` or `.tsx` file is a React component, from a `.vue` file a Vue component, from a `.svelte` file a Svelte component, and from a `.tsrx` file a Ripple component. It is used like a Winds component:
+
+```winds
+import Chart from '~/lib/Chart.tsx'
+import Toggle from '~/lib/Toggle.vue'
+
+state on = false
+
+<Chart points={data} onPick={select(point)}>
+  <em>Shown inside the chart</em>
+</Chart>
+<Toggle bind:value={on} />
+```
+
+- It renders again when a prop it gets changes. Its props keep the names its framework uses, such as `className` and `onClick` on a React component.
+- Children are passed as React's `children`, Vue's default slot, Svelte's `children` snippet and Ripple's `children`. Snippets are not passed.
+- `bind:name` binds a Vue `v-model:name` and a Svelte `$bindable` prop.
+- The project installs the framework and its Vite plugin (`@vitejs/plugin-react` and `react-dom`, `@vitejs/plugin-vue`, `@sveltejs/vite-plugin-svelte`, `@ripple-ts/vite-plugin`). Without a `vite.config`, `winds dev` and `winds build` add the plugins of those installed.
+- The server sends an empty element in its place, and the browser renders the component into it.
+- A component from an npm package, or from a file with another extension, goes through its framework's adapter: `const Button = react(MuiButton)` with `import { react } from 'windsjs/react'`. The adapters are `react` from `windsjs/react`, `vue` from `windsjs/vue`, `svelte` from `windsjs/svelte` and `ripple` from `windsjs/ripple`. A variable that holds one of these components holds its adapter's result too: `state View = react(Chart)`.
+- `winds check` checks the props of a React component. Those of the others are not checked.
+
 ### `<head>`
 
 - `<head>` in a component adds its children, such as `<title>` and `<meta>`, to the document's `<head>` while the component is on the screen. A page's come before its layout's, so the page's `<title>` wins.

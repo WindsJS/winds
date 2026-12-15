@@ -12,7 +12,8 @@ let owner: Owner | null = null
 /** User effects waiting for their nodes to be in the document. */
 let pending: Fn[] | null = null
 
-const own = (f: Fn) => {
+/** Registers `f` to run when the scope being rendered is disposed. */
+export const own = (f: Fn) => {
   owner?.push(f)
 }
 

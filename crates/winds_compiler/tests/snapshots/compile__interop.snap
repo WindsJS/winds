@@ -1,0 +1,84 @@
+---
+source: crates/winds_compiler/tests/compile.rs
+expression: snap
+---
+import Chart from "./Chart.tsx";
+import Counter from "./Counter.svelte";
+import Clock from "./Clock.vue";
+import { Badge } from "./ui.tsrx";
+import * as $ from "windsjs/internal";
+import { react as $$react } from "windsjs/react";
+import { ripple as $$ripple } from "windsjs/ripple";
+import { svelte as $$svelte } from "windsjs/svelte";
+import { vue as $$vue } from "windsjs/vue";
+const $$t1 = $.template("<!><!><!><!>");
+const $$t7 = $.template("<b> </b>", 1);
+export default function $$Interop($$props) {
+	let count = $.cell(0);
+	const $$r2 = $$t1();
+	const $$n3 = $.child($$r2);
+	const $$n4 = $.next($$n3);
+	const $$n5 = $.next($$n4);
+	const $$n6 = $.next($$n5);
+	$.replace($$n3, () => $$react(Chart)({
+		get count() {
+			return count.v;
+		},
+		onPick: (event) => {
+			count.v++;
+		},
+		children: () => {
+			const $$r8 = $$t7();
+			const $$n9 = $.child($$r8, true);
+			$.text($$n9, () => count.v);
+			return $$r8;
+		}
+	}));
+	$.replace($$n4, () => $$svelte(Counter)({
+		get value() {
+			return count.v;
+		},
+		set value($$v) {
+			count.v = $$v;
+		}
+	}));
+	$.replace($$n5, () => $$vue(Clock)({ label: "now" }));
+	$.replace($$n6, () => $$ripple(Badge)({ text: "hi" }));
+	return $$r2;
+}
+/* ssr */
+import * as $ from "windsjs/internal/server";
+export default function $$Interop($$props) {
+	let count = $.cell(0);
+	return "<!--[-->" + "<winds-react style=\"display:contents\"></winds-react>" + "<!--]--><!--[-->" + "<winds-svelte style=\"display:contents\"></winds-svelte>" + "<!--]--><!--[-->" + "<winds-vue style=\"display:contents\"></winds-vue>" + "<!--]--><!--[-->" + "<winds-ripple style=\"display:contents\"></winds-ripple>" + "<!--]-->";
+}
+/* types */
+type $$S = { count: typeof count; };
+type $$Props = { children?: $$Snippet; };
+declare const $$default: (props: $$Props) => Node;
+export default $$default;
+import Chart from './Chart.tsx'
+import Counter from './Counter.svelte'
+import Clock from './Clock.vue'
+import { Badge } from './ui.tsrx'
+
+let   count = 0
+;
+function $$markup({ count }: $$S) {
+$$component(Chart, {
+count,
+onPick: () => { count++; },
+children: $$snippet<$$Prop<typeof Chart, 'children'>>(() => {
+(count);
+}),
+});
+$$component($$foreign(Counter), {
+value: (count),
+});
+$$component($$foreign(Clock), {
+label: 'now',
+});
+$$component($$foreign(Badge), {
+text: 'hi',
+});
+}

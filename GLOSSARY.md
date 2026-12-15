@@ -32,6 +32,13 @@ _Avoid_: loader, data function
 **Auto-import**:
 Using a component or store by its name, without an import statement.
 
+**Foreign component**:
+A component written for React, Vue, Svelte or Ripple, in that framework's own file, used as a tag in Winds markup.
+_Avoid_: external component, micro-frontend
+
+**Adapter**:
+The function that makes a foreign component a Winds component: `react`, `vue`, `svelte` or `ripple`, from `windsjs/react` and its siblings.
+
 ## Inside a file
 
 **Logic**:

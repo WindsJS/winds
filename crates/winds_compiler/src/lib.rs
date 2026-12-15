@@ -76,7 +76,7 @@ pub fn compile(src: &str, opts: &Options) -> Output {
     }
 
     let class = doc.style.as_ref().map(|_| css::class_name(opts.filename));
-    let mut generator = Gen::new(src, &analysis.reactive, class.clone(), opts.ssr);
+    let mut generator = Gen::new(src, &analysis.reactive, &analysis.foreign, class.clone(), opts.ssr);
     let body = if store { Code::default() } else { generator.component(&doc.nodes) };
     // Template errors skip their code, so the checks below still run.
     out.diagnostics.append(&mut generator.diags);

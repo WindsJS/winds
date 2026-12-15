@@ -1,0 +1,26 @@
+import Likes from '~/lib/Likes.tsx'
+import Toggle from '~/lib/Toggle.vue'
+import Stepper from '~/lib/Stepper.svelte'
+import Badge from '~/lib/Badge.tsrx'
+
+state count = 0
+state on = false
+
+<head>
+  <title>Interop</title>
+</head>
+<h1>One page, four frameworks</h1>
+<p id="state">Winds has {count}, switch {on ? 'on' : 'off'}</p>
+<Likes {count} onLike={count++}>
+  <em>Winds inside React</em>
+</Likes>
+<Toggle bind:value={on}>
+  <em>Winds inside Vue</em>
+</Toggle>
+<Stepper bind:value={count} step={2}>
+  <em>Winds inside Svelte</em>
+</Stepper>
+<Badge label="Ripple sees" {count}>
+  <em>Winds inside Ripple</em>
+</Badge>
+<button id="reset" onclick={count = 0}>Reset</button>

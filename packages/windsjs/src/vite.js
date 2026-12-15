@@ -26,17 +26,32 @@ const SHELL = `<!doctype html>
 </html>
 `
 
-/** @returns {import('vite').Plugin} */
-/** Tailwind's Vite plugin when the project in `root` has it installed, as winds new sets up; null otherwise. */
-export function tailwind(root) {
-  let file
+/** Where the project in `root` has module `name`, or null when it is not installed. */
+function find(root, name) {
   try {
-    file = createRequire(path.join(root, 'package.json')).resolve('@tailwindcss/vite')
+    return createRequire(path.join(root, 'package.json')).resolve(name)
   } catch {
     return null
   }
-  return import(pathToFileURL(file).href).then((m) => m.default())
 }
+
+/** The Vite plugin that package `name` makes with `make`, when the project in `root` has it installed; null otherwise. */
+function plugin(root, name, make = (m) => m.default()) {
+  const file = find(root, name)
+  return file && import(pathToFileURL(file).href).then(make)
+}
+
+/** Tailwind's Vite plugin when the project in `root` has it installed, as winds new sets up; null otherwise. */
+export const tailwind = (root) => plugin(root, '@tailwindcss/vite')
+
+/** The Vite plugins of the frameworks whose components .winds files can import, for those the project installed. */
+export const frameworks = (root) => [
+  // React's plugin is kept to React's files: it would otherwise add Fast Refresh code to plain .ts modules.
+  plugin(root, '@vitejs/plugin-react', (m) => m.default({ include: /\.[jt]sx$/ })),
+  plugin(root, '@vitejs/plugin-vue'),
+  plugin(root, '@sveltejs/vite-plugin-svelte', (m) => m.svelte()),
+  plugin(root, '@ripple-ts/vite-plugin', (m) => m.ripple()),
+]
 
 export default function winds() {
   let root = process.cwd()
@@ -79,11 +94,20 @@ export default function winds() {
           },
         }
       return {
-        resolve: { alias: [{ find: /^~\//, replacement: path.join(dir, 'src') + '/' }] },
+        resolve: {
+          alias: [{ find: /^~\//, replacement: path.join(dir, 'src') + '/' }],
+          // The adapters import each framework from the project, as its components do, even when windsjs is linked.
+          dedupe: ['react', 'react-dom', 'vue', 'svelte', 'ripple'],
+        },
         // Every browser with ES modules and `<link rel=modulepreload>` that Vite targets needs no polyfill for it.
         build: { modulePreload: { polyfill: false } },
         // Runtime imports appear only in compiled .winds output, which the dependency scanner does not read.
-        optimizeDeps: { include: ['windsjs', 'windsjs/internal', 'windsjs/router'] },
+        // The adapters stay apart, so each uses the one copy of its framework that the framework's own files use.
+        optimizeDeps: {
+          // What the React and Vue adapters import, found only once a page uses them, which would reload the page.
+          include: ['windsjs', 'windsjs/internal', 'windsjs/router', ...['react-dom/client', 'vue'].filter((d) => find(dir, d))],
+          exclude: ['windsjs/react', 'windsjs/vue', 'windsjs/svelte', 'windsjs/ripple'],
+        },
         // The runtime is TypeScript, which Node does not load from node_modules: the server build bundles it.
         ssr: { noExternal: ['windsjs', 'alien-signals'] },
         ...ssr,

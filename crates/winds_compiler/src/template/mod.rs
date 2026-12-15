@@ -40,6 +40,10 @@ pub struct Gen<'a> {
     pub diags: Vec<Diagnostic>,
     /// Static components used, for the unknown-component check.
     pub components: Vec<(String, Span)>,
+    /// Names imported from another framework's files, and that framework.
+    foreign: &'a HashMap<String, &'static str>,
+    /// The frameworks whose components the DOM code renders, each through `windsjs/<framework>`.
+    pub frameworks: BTreeSet<&'static str>,
     templates: HashMap<(String, u8), String>,
     n: usize,
     scopes: Vec<Vec<(String, Mark)>>,
@@ -47,7 +51,13 @@ pub struct Gen<'a> {
 }
 
 impl<'a> Gen<'a> {
-    pub fn new(src: &'a str, reactive: &'a HashSet<String>, class: Option<String>, ssr: bool) -> Self {
+    pub fn new(
+        src: &'a str,
+        reactive: &'a HashSet<String>,
+        foreign: &'a HashMap<String, &'static str>,
+        class: Option<String>,
+        ssr: bool,
+    ) -> Self {
         Self {
             src,
             reactive,
@@ -56,6 +66,8 @@ impl<'a> Gen<'a> {
             delegated: BTreeSet::new(),
             diags: Vec::new(),
             components: Vec::new(),
+            foreign,
+            frameworks: BTreeSet::new(),
             templates: HashMap::new(),
             n: 0,
             scopes: Vec::new(),

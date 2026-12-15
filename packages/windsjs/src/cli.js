@@ -119,7 +119,7 @@ const commands = {
 
 async function vite(command) {
   const { createBuilder, createServer, preview, resolveConfig } = await import('vite')
-  const { default: winds, tailwind } = await import('./vite.js')
+  const { default: winds, frameworks, tailwind } = await import('./vite.js')
   const root = path.resolve(args[0] ?? '.')
   const own = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'].some((ext) => existsSync(path.join(root, `vite.config.${ext}`)))
   const server = given({ port: flags.port && Number(flags.port), host: flags.host, open: flags.open, strictPort: flags.strictPort })
@@ -127,7 +127,7 @@ async function vite(command) {
     root,
     ...given({ base: flags.base, mode: flags.mode }),
     // A project with a vite.config adds Tailwind's plugin itself.
-    ...(own ? {} : { configFile: false, plugins: [winds(), tailwind(root)] }),
+    ...(own ? {} : { configFile: false, plugins: [winds(), tailwind(root), ...frameworks(root)] }),
     build: given({ outDir: flags.outDir, emptyOutDir: flags.emptyOutDir, sourcemap: flags.sourcemap }),
     server,
     preview: server,

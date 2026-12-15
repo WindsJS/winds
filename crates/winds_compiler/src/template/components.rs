@@ -37,12 +37,26 @@ impl<'a> Gen<'a> {
 
     pub(super) fn component_call(&mut self, el: &'a Element, var: &str, b: &mut Code) {
         self.components.push((el.name.clone(), el.name_span));
+        let foreign = self.foreign.get(&el.name).copied();
+        if let Some(f) = foreign {
+            // shortcut: the server sends an empty host that the browser renders into; render it on the server when a framework's SSR is wanted.
+            if self.ssr {
+                b.s(&js_str(&format!("<winds-{f} style=\"display:contents\"></winds-{f}>")));
+                return;
+            }
+            self.frameworks.insert(f);
+        }
         self.with_snippets(el, b, |g, snippets, b| {
             // The server calls the component in place; the DOM swaps its anchor for the nodes.
             if !g.ssr {
                 b.s("$.replace(").s(var).s(", () => ");
             }
-            b.src(g.src, el.name_span).s("(");
+            // Another framework's component goes through its adapter, which mounts it in a host element.
+            if let Some(f) = foreign {
+                b.s("$$").s(f).s("(").src(g.src, el.name_span).s(")(");
+            } else {
+                b.src(g.src, el.name_span).s("(");
+            }
             g.props(el, snippets, b);
             b.s(")");
             if !g.ssr {

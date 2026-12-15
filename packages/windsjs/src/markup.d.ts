@@ -45,3 +45,9 @@ declare function $$local<A extends unknown[]>(snippet: (...args: A) => void): $$
 declare function $$snippet<S>(snippet: (...args: $$Args<S>) => void): S
 declare function $$component<P>(component: (props: P) => unknown, props: NoInfer<P>): void
 declare function $$str(...parts: unknown[]): string
+/** A Svelte, Vue or Ripple component, which its adapter renders: its props are not checked. */
+declare function $$foreign(component: unknown): (props: any) => unknown
+// What these files export is any, unless the framework's own types say more.
+declare module '*.svelte'
+declare module '*.vue'
+declare module '*.tsrx'

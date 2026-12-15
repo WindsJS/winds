@@ -1,6 +1,6 @@
 // Builds the examples and a new project with the winds CLI, then serves each build: with Vite's preview
-// server as a single-page app, and the blog also from its own server, under Node and under Bun, and as
-// static files. A spec finds the URL of each in E2E_<NAME>.
+// server as a single-page app, the blog also from its own server, under Node and under Bun, and as
+// static files, and the interop example also from its own server under Node. A spec finds the URL of each in E2E_<NAME>.
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
@@ -50,6 +50,7 @@ export default async function setup() {
     ['counter', at('examples/counter'), ''],
     ['todomvc', at('examples/todomvc'), ''],
     ['blog', at('examples/blog'), 'client'],
+    ['interop', at('examples/interop'), 'client'],
     ['new', app, 'client'],
   ]) {
     winds('build', root, '--outDir', dist(name), '--emptyOutDir')
@@ -68,6 +69,11 @@ export default async function setup() {
   const node = await serve(blog, { dir: path.join(dist('blog'), 'client'), port: 0, host: '127.0.0.1' })
   process.env.E2E_BLOG_NODE = `http://127.0.0.1:${(node.address() as AddressInfo).port}/`
   closers.push(() => node.close())
+
+  const { default: interop } = await import(pathToFileURL(path.join(dist('interop'), 'server/index.js')).href)
+  const mixed = await serve(interop, { dir: path.join(dist('interop'), 'client'), port: 0, host: '127.0.0.1' })
+  process.env.E2E_INTEROP_SSR = `http://127.0.0.1:${(mixed.address() as AddressInfo).port}/`
+  closers.push(() => mixed.close())
 
   const bun = spawn('bun', [cli, 'preview', at('examples/blog'), '--outDir', dist('blog'), '--port', '0', '--host', '127.0.0.1'])
   closers.push(() => bun.kill())

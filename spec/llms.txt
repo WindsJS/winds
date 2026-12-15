@@ -85,6 +85,7 @@ effect { if (editing) document.title = draft }
 ### Components
 
 - A PascalCase variable renders whichever component it holds: `<View />` with `state View = Home`.
+- A component imported from a `.tsx`/`.jsx` (React), `.vue`, `.svelte` or `.tsrx` (Ripple) file works as a tag: `<Chart points={data} onPick={select(point)} />`. It keeps its framework's prop names (`className`, `onClick` on React). Children are passed in; `bind:value={x}` binds a Vue `v-model:value` or a Svelte `$bindable` prop. An npm package's component goes through its adapter: `const Button = react(MuiButton)` with `import { react } from 'windsjs/react'`.
 - Children render where the child writes `<slot />`. `<slot>Fallback</slot>` shows when there are none.
 - A snippet is named markup with parameters:
 

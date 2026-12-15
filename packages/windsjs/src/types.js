@@ -62,7 +62,7 @@ function tsconfig(root, out) {
   return {
     ...(existsSync(own) ? { extends: norm(own) } : {}),
     compilerOptions: {
-      ...(existsSync(own) ? {} : { strict: true, target: 'ES2022', lib: ['ES2022', 'DOM', 'DOM.Iterable'], skipLibCheck: true, types: [] }),
+      ...(existsSync(own) ? {} : { strict: true, target: 'ES2022', lib: ['ES2022', 'DOM', 'DOM.Iterable'], jsx: 'react-jsx', skipLibCheck: true, types: [] }),
       module: 'ESNext',
       moduleResolution: 'bundler',
       noEmit: true,

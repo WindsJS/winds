@@ -1,0 +1,13 @@
+import Chart from './Chart.tsx'
+import Counter from './Counter.svelte'
+import Clock from './Clock.vue'
+import { Badge } from './ui.tsrx'
+
+state count = 0
+
+<Chart {count} onPick={count++}>
+  <b>{count}</b>
+</Chart>
+<Counter bind:value={count} />
+<Clock label="now" />
+<Badge text="hi" />

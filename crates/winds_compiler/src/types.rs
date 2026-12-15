@@ -84,7 +84,7 @@ pub fn types(src: &str, filename: &str, auto_imports: &HashMap<String, String>) 
         // Parameters rather than the module's `let`s, so `@if (user)` still narrows `user` in a handler.
         let names: Vec<&str> = vars.iter().map(|v| v.name.of(src)).collect();
         head.s(&format!("function $$markup({{ {} }}: $$S) {{\n", names.join(", ")));
-        let mut markup = Markup { src, out: Code::default() };
+        let mut markup = Markup { src, foreign: &analysis.foreign, out: Code::default() };
         markup.nodes(&doc.nodes, true);
         head.append(markup.out).s("}\n");
     }
@@ -159,6 +159,8 @@ fn declarations(code: &str, decls: &[winds_syntax::Decl]) -> (Vec<Var>, Vec<(usi
 /// runtime gives its values, such as the event a handler receives or what `bind` writes.
 struct Markup<'a> {
     src: &'a str,
+    /// Names imported from another framework's files.
+    foreign: &'a HashMap<String, &'static str>,
     out: Code,
 }
 
@@ -345,7 +347,11 @@ impl Markup<'_> {
 
     /// The props object as the component receives it, checked against its props.
     fn component(&mut self, e: &Element) {
-        self.out.s("$$component(").src(self.src, e.name_span).s(", {\n");
+        // A React function component types its props; the others' types do not fit `(props) => …`.
+        match self.foreign.get(&e.name) {
+            Some(&f) if f != "react" => self.out.s("$$component($$foreign(").src(self.src, e.name_span).s("), {\n"),
+            _ => self.out.s("$$component(").src(self.src, e.name_span).s(", {\n"),
+        };
         for a in &e.attrs {
             let (name, name_span, value) = match &a.kind {
                 AttrKind::Spread(sp) => {

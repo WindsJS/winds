@@ -13,24 +13,57 @@
     "./router": "./src/runtime/router.ts",
     "./server": "./src/runtime/server.ts",
     "./node": "./src/node.js",
-    "./vite": "./src/vite.js"
+    "./vite": "./src/vite.js",
+    "./react": "./src/interop/react.ts",
+    "./vue": "./src/interop/vue.ts",
+    "./svelte": "./src/interop/svelte.ts",
+    "./ripple": "./src/interop/ripple.ts"
   },
   "dependencies": {
     "alien-signals": "^3.2.1"
   },
   "peerDependencies": {
-    "vite": ">=8"
+    "vite": ">=8",
+    "react": ">=19",
+    "react-dom": ">=19",
+    "ripple": ">=0.6",
+    "svelte": ">=5",
+    "vue": ">=3.5"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ripple": "^0.6.1",
+    "svelte": "^5.61.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.3"
+    "vite": "^8.4.3",
+    "vue": "^3.5.47"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/WindsJS/winds.git",
     "directory": "packages/windsjs"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "ripple": {
+      "optional": true
+    },
+    "svelte": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
   }
 }

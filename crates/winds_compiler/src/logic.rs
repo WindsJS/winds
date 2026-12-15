@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use oxc::allocator::Allocator;
-use oxc::ast::ast::{Declaration, Statement};
+use oxc::ast::ast::{Declaration, ImportDeclarationSpecifier, Statement};
 use oxc::parser::{ParseOptions, Parser};
 use oxc::span::GetSpan;
 use winds_syntax::{DeclKind, Diagnostic, Logic, Span};
@@ -18,6 +18,24 @@ pub struct Analysis {
     pub reactive: HashSet<String>,
     /// Every top-level name, and whether it is a `state`: the members of a store.
     pub members: Vec<(String, bool)>,
+    /// Names imported from another framework's files, and that framework.
+    pub foreign: HashMap<String, &'static str>,
+}
+
+/// The framework whose components a file holds, by the extension in its import path.
+pub fn framework(path: &str) -> Option<&'static str> {
+    let ends = |e: &[&str]| e.iter().any(|e| path.ends_with(e));
+    if ends(&[".svelte", ".svelte.js", ".svelte.ts"]) {
+        Some("svelte")
+    } else if ends(&[".vue"]) {
+        Some("vue")
+    } else if ends(&[".jsx", ".tsx"]) {
+        Some("react")
+    } else if ends(&[".tsrx"]) {
+        Some("ripple")
+    } else {
+        None
+    }
 }
 
 /// `None` when the logic does not parse; its errors are then in `diags`.
@@ -34,10 +52,21 @@ pub fn analyze(logic: &Logic, diags: &mut Vec<Diagnostic>) -> Option<Analysis> {
     let mut reactive = HashSet::new();
     let mut hoisted = Vec::new();
     let mut members = Vec::new();
+    let mut foreign = HashMap::new();
     for stmt in &parsed.program.body {
         let decl = match stmt {
-            Statement::ImportDeclaration(_)
-            | Statement::ExportNamedDeclaration(_)
+            Statement::ImportDeclaration(d) => {
+                if let Some(f) = d.source.value.as_str().and_then(framework) {
+                    for s in d.specifiers.iter().flatten() {
+                        if !matches!(s, ImportDeclarationSpecifier::ImportNamespaceSpecifier(_)) {
+                            foreign.insert(s.local().name.to_string(), f);
+                        }
+                    }
+                }
+                hoisted.push(stmt.span());
+                continue;
+            }
+            Statement::ExportNamedDeclaration(_)
             | Statement::ExportFromDeclaration(_)
             | Statement::ExportAllDeclaration(_) => {
                 hoisted.push(stmt.span());
@@ -86,5 +115,5 @@ pub fn analyze(logic: &Logic, diags: &mut Vec<Diagnostic>) -> Option<Analysis> {
             _ => {}
         }
     }
-    Some(Analysis { hoisted, reactive, members })
+    Some(Analysis { hoisted, reactive, members, foreign })
 }
