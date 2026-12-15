@@ -34,6 +34,34 @@ impl Code {
         self.marks.push((self.text.len(), m));
         self.src(src, span)
     }
+    /// Replaces each copy of the source text at `span` with `with`, which maps back to the span.
+    pub(super) fn replace_src(&mut self, span: Span, with: &str) {
+        let (s, e) = (span.start as usize, span.end as usize);
+        let mut i = 0;
+        while i < self.segs.len() {
+            let (t, o, l) = self.segs[i];
+            if s < o || o + l < e {
+                i += 1;
+                continue;
+            }
+            let at = t + s - o;
+            self.text.replace_range(at..at + e - s, with);
+            let shift = |x: &mut usize| *x = *x + with.len() - (e - s);
+            for g in &mut self.segs[i + 1..] {
+                shift(&mut g.0);
+            }
+            for m in self.marks.iter_mut().filter(|m| m.0 > at) {
+                shift(&mut m.0);
+            }
+            let parts: Vec<_> = [(t, o, s - o), (at, s, e - s), (at + with.len(), e, o + l - e)]
+                .into_iter()
+                .filter(|p| p.2 > 0)
+                .collect();
+            let n = parts.len();
+            self.segs.splice(i..=i, parts);
+            i += n;
+        }
+    }
     pub(crate) fn append(&mut self, o: Code) -> &mut Self {
         let d = self.text.len();
         self.segs.extend(o.segs.into_iter().map(|(a, b, c)| (a + d, b, c)));

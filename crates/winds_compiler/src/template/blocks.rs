@@ -79,6 +79,13 @@ impl<'a> Gen<'a> {
                 Some("Write `@for (user of users)` and use `user.name` inside."),
             );
         }
+        let sels = self.selectors(x);
+        let mut names = Vec::with_capacity(sels.len());
+        for (_, spans) in &sels {
+            let v = self.var("sel");
+            b.s(&format!("const {v} = $.selector(() => (")).src(self.src, spans[0]).s("));\n");
+            names.push(v);
+        }
         self.open(b, "each", var);
         b.s("() => (").src(self.src, x.list).s("), ");
         match x.key {
@@ -105,12 +112,22 @@ impl<'a> Gen<'a> {
         let body = self.arrow(&x.body, ns, head, true);
         self.scopes.pop();
         match body {
-            Some(f) => b.append(f),
+            Some(mut f) => {
+                for ((_, spans), v) in sels.iter().zip(&names) {
+                    for &s in spans {
+                        f.replace_src(s, &format!("{v}.v"));
+                    }
+                }
+                b.append(f)
+            }
             None => b.s("null"),
         };
         if let Some(e) = &x.empty {
             b.s(", ");
             self.branch(e, ns, b);
+        }
+        if !names.is_empty() {
+            b.s(if x.empty.is_none() { ", null, [" } else { ", [" }).s(&names.join(", ")).s("]");
         }
         self.close(b);
     }

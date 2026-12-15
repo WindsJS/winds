@@ -81,7 +81,7 @@ const walk: Hydrator = {
       const sep = cursor as ChildNode
       cursor = sep.nextSibling
       sep.remove()
-      const it: Item = { k: keys[i], item: new State(x), index: new State(i), r: null, o: -1 }
+      const it: Item = { k: keys[i], item: new State(x), index: render?.length > 1 ? new State(i) : null, r: null, o: -1 }
       it.r = render && insert(parent, null, () => render(it.item, it.index))
       return it
     })

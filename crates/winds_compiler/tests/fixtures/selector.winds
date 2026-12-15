@@ -1,0 +1,28 @@
+state rows: { id: number; label: string; tags: string[] }[] = []
+state names: string[] = []
+state selected = 0
+state current = ''
+const fixed = 1
+
+<table>
+  @for (row of rows; key row.id) {
+    <tr class={selected === row.id ? 'danger' : ''}>
+      <td title="row {row.id !== selected ? '' : 'selected'}">{row.label}</td>
+      <td><a onclick={selected = row.id}>{selected === row.id}</a></td>
+      @for (selected of row.tags) {
+        <td class={selected === row.id ? 'shadowed' : ''}>{fixed === row.id}</td>
+      }
+    </tr>
+  }
+</table>
+<ul>
+  @for (name of names) {
+    <li class={current === name ? 'on' : ''}>{name}</li>
+  } @empty {
+    <li>None</li>
+  }
+</ul>
+@for (row of rows; key row.id) {
+  <Card title={row.label} open={selected === row.id} />
+  <p class={selected == row.id ? 'loose' : ''}>{row.label}</p>
+}

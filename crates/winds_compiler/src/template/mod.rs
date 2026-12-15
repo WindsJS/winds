@@ -14,6 +14,7 @@ mod element;
 mod events;
 mod expr;
 mod html;
+mod selector;
 mod ssr;
 mod tree;
 

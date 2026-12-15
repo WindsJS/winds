@@ -24,7 +24,7 @@ derived double = count * 2
 - **One way per task.** The whole language fits in [`spec/llms.txt`](spec/llms.txt), about 2,000 tokens, small enough for an AI agent to keep in context. [`spec/SPEC.md`](spec/SPEC.md) is the full spec.
 - **Bring your components.** A component written for React, Vue, Svelte or Ripple is a tag in Winds markup: import it from its `.tsx`, `.vue`, `.svelte` or `.tsrx` file and pass it state, callbacks and children.
 - **Errors that say what to do.** Every diagnostic has a stable code (`W0304`), an exact location and a help line.
-- **Small output.** Static HTML is cloned from templates, and only the nodes that read state update. A hello world with state ships 2.78 KB of JavaScript (gzip), TodoMVC 5.75 KB (Vite 8 production build, December 2026): under a third of the same apps in Svelte, Solid or Vue Vapor ([benchmarks](#benchmarks)). `bun run size` fails when they pass 3 KB and 7 KB.
+- **Small output.** Static HTML is cloned from templates, and only the nodes that read state update. A hello world with state ships 2.79 KB of JavaScript (gzip), TodoMVC 5.90 KB (Vite 8 production build, December 2026): under a third of the same apps in Svelte, Solid or Vue Vapor ([benchmarks](#benchmarks)). `bun run size` fails when they pass 3 KB and 7 KB.
 - **Fast builds.** The Rust compiler turns a component into DOM code and a source map in about 0.2 ms on one thread (`cargo bench -p winds_compiler`, December 2026).
 
 Winds takes compile-away reactivity and scoped CSS from Svelte, `bind` and event modifiers from Vue, `{expressions}` and keys from React, TypeScript-first blocks from Ripple, built-in control flow from Angular, and conventions with auto-imports from Laravel.
@@ -69,8 +69,8 @@ The same counter and TodoMVC in each framework, built for production with Vite 8
 
 | JS, gzip | Winds | Svelte 5.61.0 | Solid 2.0.5 | Vue Vapor 3.6.0-rc.19 |
 |---|---:|---:|---:|---:|
-| counter | 2.78 kB | 11.81 kB | 11.80 kB | 17.74 kB |
-| todomvc | 5.75 kB | 18.86 kB | 23.34 kB | 25.52 kB |
+| counter | 2.79 kB | 11.81 kB | 11.80 kB | 17.74 kB |
+| todomvc | 5.90 kB | 18.86 kB | 23.34 kB | 25.52 kB |
 
 Run it with `bun install && node run.js` in `bench/size`. CI writes the table to the summary of each run.
 
@@ -80,16 +80,16 @@ The js-framework-benchmark keyed entry in `bench/jfb/winds`, timed against the b
 
 | ms | vanilla JS | Winds | Winds / vanilla JS |
 |---|---:|---:|---:|
-| create rows | 37.2 | 42.7 | 1.15 |
-| replace all rows | 40.4 | 45.9 | 1.14 |
-| partial update | 28.9 | 31.7 | 1.10 |
-| select row | 11.7 | 13.1 | 1.12 |
-| swap rows | 32.9 | 35.6 | 1.08 |
-| remove row | 24.9 | 27.7 | 1.12 |
-| create many rows | 416.9 | 450.9 | 1.08 |
-| append rows to large table | 44.7 | 49.4 | 1.10 |
-| clear rows | 19.6 | 24.8 | 1.27 |
-| geometric mean | | | 1.13 |
+| create rows | 36.0 | 40.5 | 1.13 |
+| replace all rows | 38.7 | 42.8 | 1.11 |
+| partial update | 22.8 | 24.7 | 1.08 |
+| select row | 9.1 | 10.3 | 1.13 |
+| swap rows | 26.5 | 28.1 | 1.06 |
+| remove row | 21.9 | 23.1 | 1.05 |
+| create many rows | 391.9 | 420.0 | 1.07 |
+| append rows to large table | 41.4 | 45.8 | 1.11 |
+| clear rows | 17.0 | 19.6 | 1.16 |
+| geometric mean | | | 1.10 |
 
 The goal is to be within 10% of vanilla JS. Run it with `node bench/jfb/run.js`, after `bun run e2e:install`.
 

@@ -1,0 +1,149 @@
+---
+source: crates/winds_compiler/tests/compile.rs
+expression: snap
+---
+import Card from "/src/components/Card.winds";
+import * as $ from "windsjs/internal";
+const $$t1 = $.template("<table><!></table><ul><!></ul><!>");
+const $$t9 = $.template("<tr><td> </td><td><a> </a></td><!></tr>", 1);
+const $$t17 = $.template("<td> </td>", 1);
+const $$t21 = $.template("<li> </li>", 1);
+const $$t24 = $.template("<li>None</li>", 1);
+const $$t26 = $.template("<!><p> </p>");
+export default function $$Selector($$props) {
+	let rows = $.state([]);
+	let names = $.state([]);
+	let selected = $.cell(0);
+	let current = $.cell("");
+	const fixed = 1;
+	const $$r2 = $$t1();
+	const $$n3 = $.child($$r2);
+	const $$n4 = $.child($$n3);
+	const $$n5 = $.next($$n3);
+	const $$n6 = $.child($$n5);
+	const $$n7 = $.next($$n5);
+	const $$sel8 = $.selector(() => selected.v);
+	$.each($$n4, () => rows.v, (row) => row.id, (row) => {
+		const $$r10 = $$t9();
+		const $$n11 = $.child($$r10);
+		const $$n12 = $.child($$n11, true);
+		const $$n13 = $.next($$n11);
+		const $$n14 = $.child($$n13);
+		const $$n15 = $.child($$n14, true);
+		const $$n16 = $.next($$n13);
+		$.cls($$r10, () => $$sel8.v === row.v.id ? "danger" : "");
+		$.attr($$n11, "title", () => `row ${$.s(row.v.id !== $$sel8.v ? "" : "selected")}`);
+		$.text($$n12, () => row.v.label);
+		$$n14.$$click = (event) => {
+			selected.v = row.v.id;
+		};
+		$.text($$n15, () => $$sel8.v === row.v.id);
+		$.each($$n16, () => row.v.tags, null, (selected) => {
+			const $$r18 = $$t17();
+			const $$n19 = $.child($$r18, true);
+			$.cls($$r18, () => selected.v === row.v.id ? "shadowed" : "");
+			$.text($$n19, () => fixed === row.v.id);
+			return $$r18;
+		});
+		return $$r10;
+	}, null, [$$sel8]);
+	const $$sel20 = $.selector(() => current.v);
+	$.each($$n6, () => names.v, null, (name) => {
+		const $$r22 = $$t21();
+		const $$n23 = $.child($$r22, true);
+		$.cls($$r22, () => $$sel20.v === name.v ? "on" : "");
+		$.text($$n23, () => name.v);
+		return $$r22;
+	}, () => {
+		const $$r25 = $$t24();
+		return $$r25;
+	}, [$$sel20]);
+	$.each($$n7, () => rows.v, (row) => row.id, (row) => {
+		const $$r27 = $$t26();
+		const $$n28 = $.child($$r27);
+		const $$n29 = $.next($$n28);
+		const $$n30 = $.child($$n29, true);
+		$.cls($$n29, () => selected.v == row.v.id ? "loose" : "");
+		$.text($$n30, () => row.v.label);
+		$.replace($$n28, () => Card({
+			get title() {
+				return row.v.label;
+			},
+			get open() {
+				return selected.v === row.v.id;
+			}
+		}));
+		return $$r27;
+	});
+	return $$r2;
+}
+$.delegate(["click"]);
+/* ssr */
+import Card from "/src/components/Card.winds";
+import * as $ from "windsjs/internal/server";
+export default function $$Selector($$props) {
+	let rows = $.state([]);
+	let names = $.state([]);
+	let selected = $.cell(0);
+	let current = $.cell("");
+	const fixed = 1;
+	return "<table><!--[-->" + $.each(() => rows.v, (row) => row.id, (row) => {
+		return "<tr" + $.cls(selected.v === row.v.id ? "danger" : "") + "><td" + $.attr("title", `row ${$.s(row.v.id !== selected.v ? "" : "selected")}`) + ">" + $.t(row.v.label) + "</td><td><a>" + $.t(selected.v === row.v.id) + "</a></td><!--[-->" + $.each(() => row.v.tags, null, (selected) => {
+			return "<td" + $.cls(selected.v === row.v.id ? "shadowed" : "") + ">" + $.t(fixed === row.v.id) + "</td>";
+		}) + "<!--]--></tr>";
+	}) + "<!--]--></table><ul><!--[-->" + $.each(() => names.v, null, (name) => {
+		return "<li" + $.cls(current.v === name.v ? "on" : "") + ">" + $.t(name.v) + "</li>";
+	}, () => {
+		return "<li>None</li>";
+	}) + "<!--]--></ul><!--[-->" + $.each(() => rows.v, (row) => row.id, (row) => {
+		return "<!--[-->" + Card({
+			get title() {
+				return row.v.label;
+			},
+			get open() {
+				return selected.v === row.v.id;
+			}
+		}) + "<!--]--><p" + $.cls(selected.v == row.v.id ? "loose" : "") + ">" + $.t(row.v.label) + "</p>";
+	}) + "<!--]-->";
+}
+/* types */
+import Card from "/src/components/Card.winds";
+type $$S = { rows: typeof rows; names: typeof names; selected: typeof selected; current: typeof current; };
+type $$Props = { children?: $$Snippet; };
+declare const $$default: (props: $$Props) => Node;
+export default $$default;
+let   rows: { id: number; label: string; tags: string[] }[] = []
+let   names: string[] = []
+let   selected = 0
+let   current = ''
+const fixed = 1
+;
+function $$markup({ rows, names, selected, current }: $$S) {
+for (const row of $$list(rows)) {
+(row.id);
+(selected === row.id ? 'danger' : '');
+(row.id !== selected ? '' : 'selected');
+(row.label);
+$$on<'click', $$El<'a'>>((event) => { selected = row.id; });
+(selected === row.id);
+for (const selected of $$list(row.tags)) {
+(selected === row.id ? 'shadowed' : '');
+(fixed === row.id);
+}
+}
+for (const name of $$list(names)) {
+(current === name ? 'on' : '');
+(name);
+}
+{
+}
+for (const row of $$list(rows)) {
+(row.id);
+$$component(Card, {
+title: (row.label),
+open: (selected === row.id),
+});
+(selected == row.id ? 'loose' : '');
+(row.label);
+}
+}

@@ -1,5 +1,5 @@
 // Runtime for compiled Winds components. Not a public API: the compiler emits these calls.
-import { computed, effect, endBatch, getActiveSub, setActiveSub, signal, startBatch } from 'alien-signals'
+import { computed, effect, endBatch, getActiveSub, setActiveSub, signal, startBatch, trigger } from 'alien-signals'
 
 export type Fn = () => void
 type Render = (() => Node | null) | null | undefined
@@ -75,21 +75,23 @@ function batched<E>(h: (this: unknown, e: E) => void) {
 const RAW = Symbol('raw')
 const ITER = Symbol('iter')
 const proxies = new WeakMap<object, object>()
-const deps = new WeakMap<object, Map<PropertyKey, Sig<number>>>()
 
-function track(t: object, k: PropertyKey) {
+// Each proxy has its own handler, which keeps a signal per key read through it: a read finds it without a lookup
+// by object.
+type Handler = ProxyHandler<any> & { d: Map<PropertyKey, Sig<number>> | undefined }
+
+function track(h: Handler, k: PropertyKey) {
   // A read outside any effect has no one to notify, so it needs no signal.
   if (!getActiveSub()) return
-  let m = deps.get(t)
-  if (!m) deps.set(t, (m = new Map()))
+  const m = (h.d ??= new Map())
   let s = m.get(k)
   if (!s) m.set(k, (s = signal(0) as Sig<number>))
   s()
 }
 
-function notify(t: object, k: PropertyKey) {
-  const s = deps.get(t)?.get(k)
-  if (s) s(untrack(s) + 1)
+function notify(h: Handler, k: PropertyKey) {
+  const s = h.d?.get(k)
+  if (s) s(untrack<number>(s) + 1)
 }
 
 const raw = (v: any) => (v !== null && typeof v === 'object' && v[RAW]) || v
@@ -107,16 +109,21 @@ for (const m of ['push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse',
   }
 }
 
-const handler: ProxyHandler<any> = {
-  get(t, k, r) {
+const traps = {
+  get(this: Handler, t: any, k: PropertyKey, r: unknown) {
     if (k === RAW) return t
+    // `@for` reads ITER: it tracks the whole array, as one signal for all its items, and takes it raw.
+    if (k === ITER) {
+      track(this, ITER)
+      return t
+    }
     if (Array.isArray(t) && typeof k === 'string' && k in mutators) return mutators[k]
     const v = Reflect.get(t, k, r)
     if (typeof k === 'symbol') return v
-    track(t, k)
+    track(this, k)
     return proxy(v)
   },
-  set(t, k, v) {
+  set(this: Handler, t: any, k: PropertyKey, v: unknown) {
     v = raw(v)
     const had = Object.prototype.hasOwnProperty.call(t, k)
     const old = t[k]
@@ -124,31 +131,31 @@ const handler: ProxyHandler<any> = {
     const ok = Reflect.set(t, k, v)
     if (!had || !Object.is(old, v)) {
       startBatch()
-      notify(t, k)
+      notify(this, k)
       // An array's ITER also stands for its items: @for tracks the whole array with it.
-      if (!had || Array.isArray(t)) notify(t, ITER)
-      if (Array.isArray(t) && t.length !== len) notify(t, 'length')
+      if (!had || Array.isArray(t)) notify(this, ITER)
+      if (Array.isArray(t) && t.length !== len) notify(this, 'length')
       endBatch()
     }
     return ok
   },
-  deleteProperty(t, k) {
+  deleteProperty(this: Handler, t: any, k: PropertyKey) {
     const had = Object.prototype.hasOwnProperty.call(t, k)
     const ok = Reflect.deleteProperty(t, k)
     if (had) {
       startBatch()
-      notify(t, k)
-      notify(t, ITER)
+      notify(this, k)
+      notify(this, ITER)
       endBatch()
     }
     return ok
   },
-  has(t, k) {
-    track(t, k)
+  has(this: Handler, t: any, k: PropertyKey) {
+    track(this, k)
     return Reflect.has(t, k)
   },
-  ownKeys(t) {
-    track(t, ITER)
+  ownKeys(this: Handler, t: any) {
+    track(this, ITER)
     return Reflect.ownKeys(t)
   },
 }
@@ -159,7 +166,7 @@ export function proxy<T>(v: T): T {
   const proto = Object.getPrototypeOf(v)
   if (proto !== Object.prototype && proto !== Array.prototype && proto !== null) return v
   let p = proxies.get(v)
-  if (!p) proxies.set(v, (p = new Proxy(v, handler)))
+  if (!p) proxies.set(v, (p = new Proxy(v, { ...traps, d: undefined } as Handler)))
   return p as T
 }
 
@@ -354,11 +361,17 @@ export function template(html: string, flags = 0): () => Node {
 export const s = (v: unknown) => (v == null ? '' : v)
 
 export function text(node: Text, fn: () => unknown) {
+  let prev: string | undefined
   render_effect(() => {
     const v = fn()
-    node.nodeValue = v == null ? '' : String(v)
+    const s = v == null ? '' : String(v)
+    // A re-run that leaves the value as it was writes nothing; `selector` relies on it.
+    if (s !== prev) node.nodeValue = prev = s
   })
 }
+
+/** Unlike any value, so the first run always writes. */
+const NONE = {}
 
 const PROPS = new Set(['value', 'checked', 'selected', 'indeterminate', 'muted', 'innerHTML', 'textContent', 'innerText'])
 
@@ -373,7 +386,12 @@ function set_attr(el: any, name: string, v: unknown) {
 }
 
 export function attr(el: Element, name: string, fn: () => unknown) {
-  render_effect(() => set_attr(el, name, fn()))
+  let prev: unknown = NONE
+  render_effect(() => {
+    const v = fn()
+    // Setting `src` again reloads an iframe or restarts a video, even to the same value.
+    if (v !== prev) set_attr(el, name, (prev = v))
+  })
 }
 
 export function class_str(v: unknown): string {
@@ -416,7 +434,13 @@ function set_style(el: HTMLElement, v: unknown) {
 
 /** `style={…}`: a string or an object (camelCase keys allowed). */
 export function style(el: HTMLElement, fn: () => unknown) {
-  render_effect(() => set_style(el, fn()))
+  let prev: unknown = NONE
+  render_effect(() => {
+    let v = fn()
+    // An object is new on each run: its CSS text is what can stay the same.
+    if (v && typeof v === 'object') v = style_str(v)
+    if (v !== prev) set_style(el, (prev = v))
+  })
 }
 
 /** `{...props}` on an element. */
@@ -663,7 +687,37 @@ export function await_block(anchor: Node, promise: () => unknown, pending: Rende
   })
 }
 
-export type Item = { k: unknown; item: State<unknown>; index: State<number>; r: Range; o: number }
+export type Item = { k: unknown; item: State<unknown>; index: State<number> | null; r: Range; o: number }
+type Key = ((item: any, index: number) => unknown) | null
+
+/** `x === item.id` in a `@for` keyed by `item.id`, where `x` is a state from outside it. Rows read `x` through `v`,
+ * untracked, so a change of `x` re-runs only the rows whose key is its old or its new value, not every row. */
+export type Selector<T = unknown> = { readonly v: T; rows?: () => Item[]; key?: Key }
+
+export function selector<T>(source: () => T): Selector<T> {
+  let last: unknown
+  const sel: Selector<T> = {
+    get v() {
+      return untrack(source)
+    },
+  }
+  render_effect(() => {
+    const a = raw(last)
+    const b = raw((last = source()))
+    const rows = sel.rows
+    if (rows && a !== b)
+      untrack(() => {
+        // The key is read again, not taken from the item: a row whose key was changed in place is still found.
+        const hit = rows().filter((it, i) => {
+          const x = raw(it.item.v)
+          const k = sel.key ? raw(sel.key(x, i)) : x
+          return k === a || k === b
+        })
+        if (hit.length) trigger(() => hit.forEach((it) => it.item.v))
+      })
+  })
+  return sel
+}
 
 /** Indices (into `a`) of a longest increasing run of `a`, ignoring negative entries. */
 function lis(a: number[]): Set<number> {
@@ -690,21 +744,22 @@ function lis(a: number[]): Set<number> {
 export function each(
   anchor: Node,
   list: () => unknown,
-  key: ((item: any, index: number) => unknown) | null,
+  key: Key,
   render: ((item: State<any>, index: State<number>) => Node | null) | null,
   empty?: Render,
+  sels?: Selector[],
 ) {
   let items: Item[] = []
   let fallback: Range = null
+  for (const s of sels ?? []) {
+    s.rows = () => items
+    s.key = key
+  }
   render_effect(() => {
     const value = list()
-    const t = value != null && (value as any)[RAW]
-    let arr: unknown[]
     // A state array is tracked as one signal, and its keys are read untracked, instead of a signal per item.
-    if (Array.isArray(t)) {
-      track(t, ITER)
-      arr = t.slice()
-    } else arr = value == null ? [] : Array.from(value as ArrayLike<unknown>)
+    const t = value != null && (value as any)[ITER]
+    const arr: unknown[] = Array.isArray(t) ? t.slice() : value == null ? [] : Array.from(value as ArrayLike<unknown>)
     // An array may hold an object or its proxy: both are the same key.
     const keys = arr.map(key ? (x, i) => raw(key(x, i)) : raw)
     untrack(() =>
@@ -733,9 +788,11 @@ export function each(
 function reconcile(anchor: Node, old: Item[], arr: unknown[], keys: unknown[], render: any): Item[] {
   const parent = anchor.parentNode!
   const next: Item[] = new Array(arr.length)
+  // A body without `index i` takes one parameter, and its items get no index state.
+  const indexed = render?.length > 1
   const reuse = (it: Item, i: number) => {
     it.item.v = arr[i]
-    it.index.v = i
+    if (it.index) it.index.v = i
     next[i] = it
   }
   // Items that keep their place at the start and at the end stay as they are; only the middle is matched.
@@ -744,20 +801,32 @@ function reconcile(anchor: Node, old: Item[], arr: unknown[], keys: unknown[], r
   let end = arr.length
   while (start < oldEnd && start < end && old[start].k === keys[start]) reuse(old[start], start++)
   while (start < oldEnd && start < end && old[oldEnd - 1].k === keys[end - 1]) reuse(old[--oldEnd], --end)
-  const pool = new Map<unknown, Item[]>()
-  for (let i = start; i < oldEnd; i++) {
-    const it = old[i]
-    it.o = i
-    const q = pool.get(it.k)
-    if (q) q.push(it)
-    else pool.set(it.k, [it])
+  const make = (i: number): Item => ({ k: keys[i], item: new State(arr[i]), index: indexed ? new State(i) : null, r: null, o: -1 })
+  let gone: Item[]
+  // Whether every item in the middle is new.
+  let fresh = true
+  if (start === end || start === oldEnd) {
+    // Only removals or only additions in the middle: nothing to match by key.
+    gone = old.slice(start, oldEnd)
+    for (let i = start; i < end; i++) next[i] = make(i)
+  } else {
+    const pool = new Map<unknown, Item[]>()
+    for (let i = start; i < oldEnd; i++) {
+      const it = old[i]
+      it.o = i
+      const q = pool.get(it.k)
+      if (q) q.push(it)
+      else pool.set(it.k, [it])
+    }
+    for (let i = start; i < end; i++) {
+      const it = pool.get(keys[i])?.shift()
+      if (it) {
+        reuse(it, i)
+        fresh = false
+      } else next[i] = make(i)
+    }
+    gone = [...pool.values()].flat()
   }
-  for (let i = start; i < end; i++) {
-    const it = pool.get(keys[i])?.shift()
-    if (it) reuse(it, i)
-    else next[i] = { k: keys[i], item: new State(arr[i]), index: new State(i), r: null, o: -1 }
-  }
-  const gone = [...pool.values()].flat()
   const first = gone.length === old.length && old[0]?.r?.first
   if (first && parent.firstChild === first && parent.lastChild === anchor) {
     // Every item goes and the list fills its parent: clearing the parent at once is much faster.
@@ -766,6 +835,16 @@ function reconcile(anchor: Node, old: Item[], arr: unknown[], keys: unknown[], r
     parent.appendChild(anchor)
   } else for (const it of gone) remove(it.r)
   let before: Node = next.slice(end).find((it) => it.r?.first)?.r!.first ?? anchor
+  if (fresh && render && end > start) {
+    // New items are built in a fragment and put in the page at once: much faster than one at a time.
+    const frag = document.createDocumentFragment()
+    for (let i = start; i < end; i++) {
+      const it = next[i]
+      it.r = insert(frag, null, () => render(it.item, it.index))
+    }
+    parent.insertBefore(frag, before)
+    return next
+  }
   const keep = lis(next.slice(start, end).map((it) => it.o))
   for (let i = end - 1; i >= start; i--) {
     const it = next[i]

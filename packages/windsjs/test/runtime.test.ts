@@ -145,6 +145,49 @@ prop items: { name: string }[]
   for (const [i, el] of [c, b, a].entries()) expect($$('b')[i]).toBe(el)
 })
 
+test('a state compared with the key re-runs only the rows of its old and new value', async () => {
+  const List = await load({
+    List: `
+prop items: { id: number; name: string }[]
+state selected = 0
+function seen(id: number) {
+  ;(globalThis as any).seen.push(id)
+  return ''
+}
+<ul>
+  @for (row of items; key row.id) {
+    <li class={seen(row.id) + (selected === row.id ? 'on' : '')} onclick={selected = selected === row.id ? 0 : row.id}>{row.name}{row.id !== selected ? '' : '*'}</li>
+  }
+</ul>`,
+  })
+  const g = globalThis as any
+  g.seen = []
+  const items = state([1, 2, 3, 4].map((id) => ({ id, name: `r${id}` })))
+  mount(List, target, {
+    get items() {
+      return items.v
+    },
+  })
+  const on = () => $$('li').flatMap((li) => (li.className === 'on' ? [li.textContent] : []))
+  const click = (i: number) => {
+    g.seen = []
+    $$('li')[i].click()
+    return g.seen.sort()
+  }
+  expect(g.seen).toEqual([1, 2, 3, 4])
+  expect(click(1)).toEqual([2])
+  expect(on()).toEqual(['r2*'])
+  expect(click(3)).toEqual([2, 4])
+  expect(on()).toEqual(['r4*'])
+  // A key changed in place is read again, so its row is still found.
+  items.v[3].id = 40
+  expect(on()).toEqual([])
+  expect(click(3)).toEqual([40])
+  expect(on()).toEqual(['r4*'])
+  expect(click(3)).toEqual([40])
+  expect(on()).toEqual([])
+})
+
 test('bind on text, checkbox and number inputs, @if/@else', async () => {
   const Form = await load({
     Form: `
