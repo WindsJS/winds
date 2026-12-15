@@ -52,7 +52,7 @@ bun run dev
 | `editors/vscode` | The VS Code extension: highlighting, plus the problems, formatting and fixes of `winds lsp` |
 | `examples/` | `counter`, `todomvc` and `blog` |
 | `bench/size` | The counter and TodoMVC in Svelte, Solid and Vue Vapor, to compare sizes |
-| `bench/jfb` | A [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) keyed entry, and a script that times it against vanilla JS |
+| `bench/jfb` | A [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) keyed entry, a script that times it against vanilla JS, and the benchmark itself as a submodule |
 | `bench/ai-eval` | The AI eval: 20 tasks a model answers with `llms.txt` as its only guide, graded by `winds check` |
 | `e2e/` | Browser tests: Playwright on headless Chromium and on [obscura](https://github.com/h4ckf0r0day/obscura) |
 | `spec/SPEC.md` | The language |

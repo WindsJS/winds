@@ -1,0 +1,4 @@
+[submodule "bench/jfb/js-framework-benchmark"]
+	path = bench/jfb/js-framework-benchmark
+	url = https://github.com/krausest/js-framework-benchmark.git
+	shallow = true

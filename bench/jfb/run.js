@@ -1,36 +1,24 @@
 // Times the Winds entry against js-framework-benchmark's vanillajs entry the way jfb's Playwright runner does:
 // a Chromium trace from the click to the first frame committed after the work, with jfb's steps, warmups and
-// CPU throttling. jfb's CSS and vanillajs entry are downloaded from a pinned commit into .cache/jfb.
+// CPU throttling. jfb's CSS and vanillajs entry come from the js-framework-benchmark submodule, fetched on first run.
 // Usage: node bench/jfb/run.js [runs per benchmark, default 10]. Needs `bun run e2e:install` once.
 // To submit upstream, copy winds/ to frameworks/keyed/winds and pin windsjs to its published version.
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 
-const JFB = 'b1b9f732a174c03f5bc9ecc8b1aeec89ff04b144'
 const runs = Number(process.argv[2] ?? 10)
 const here = fileURLToPath(new URL('.', import.meta.url))
 const root = path.join(here, '../..')
-const cache = path.join(root, '.cache/jfb', JFB)
+const cache = path.join(here, 'js-framework-benchmark')
 
-const upstream = [
-  'css/currentStyle.css',
-  'css/main.css',
-  'css/bootstrap/dist/css/bootstrap.min.css',
-  'css/bootstrap/dist/fonts/glyphicons-halflings-regular.woff2',
-  'frameworks/keyed/vanillajs/index.html',
-  'frameworks/keyed/vanillajs/src/Main.js',
-]
-for (const file of upstream) {
-  const to = path.join(cache, file)
-  if (existsSync(to)) continue
-  const res = await fetch(`https://raw.githubusercontent.com/krausest/js-framework-benchmark/${JFB}/${file}`)
-  if (!res.ok) throw new Error(`${file}: HTTP ${res.status}`)
-  mkdirSync(path.dirname(to), { recursive: true })
-  writeFileSync(to, Buffer.from(await res.arrayBuffer()))
+// The submodule pins jfb's commit; a shallow fetch takes only that commit.
+if (!existsSync(path.join(cache, 'frameworks/keyed/vanillajs/src/Main.js'))) {
+  const git = ['submodule', 'update', '--init', '--depth', '1', 'bench/jfb/js-framework-benchmark']
+  if (spawnSync('git', git, { cwd: root, stdio: 'inherit' }).status) throw new Error('could not fetch the jfb submodule')
 }
 
 const cli = path.join(root, 'packages/windsjs/src/cli.js')
