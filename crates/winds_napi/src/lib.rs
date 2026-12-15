@@ -18,6 +18,16 @@ pub struct Diagnostic {
     pub end: u32,
     /// `winds check --fix` can rewrite it.
     pub fixable: bool,
+    /// The edits that fix it, applied together; empty when no fix is safe.
+    pub fix: Vec<Edit>,
+}
+
+/// Text that replaces the bytes from `start` to `end` of the source.
+#[napi(object)]
+pub struct Edit {
+    pub start: u32,
+    pub end: u32,
+    pub text: String,
 }
 
 #[napi(object)]
@@ -112,6 +122,7 @@ fn diagnostic(source: &str, d: winds_syntax::Diagnostic) -> Diagnostic {
         start: d.span.start,
         end: d.span.end,
         fixable: !d.fix.is_empty(),
+        fix: d.fix.into_iter().map(|e| Edit { start: e.span.start, end: e.span.end, text: e.text }).collect(),
     }
 }
 

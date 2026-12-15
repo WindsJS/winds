@@ -9,7 +9,7 @@ try {
   throw new Error(`Winds compiler addon not found (${file}). Run \`bun run build:native\` in the repo root.`, { cause: e })
 }
 
-/** @typedef {{ code: string, message: string, help?: string, line: number, column: number, start: number, end: number, fixable: boolean }} Diagnostic */
+/** `start` and `end` are byte offsets; `fix` holds the edits that fix it, applied together. @typedef {{ code: string, message: string, help?: string, line: number, column: number, start: number, end: number, fixable: boolean, fix: Array<{ start: number, end: number, text: string }> }} Diagnostic */
 
 /** `map` is source map JSON from `js` to the source. `hmr` adds hot updates for the dev server; `ssr` compiles for the server. @type {(source: string, filename: string, autoImports?: Record<string, string>, hmr?: boolean, ssr?: boolean) => { js: string, map?: string, css?: string, diagnostics: Diagnostic[] }} */
 export const compile = native.compile

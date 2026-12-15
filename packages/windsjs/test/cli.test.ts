@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { format } from '../src/native.js'
 
 const cli = fileURLToPath(new URL('../src/cli.js', import.meta.url))
 const repo = fileURLToPath(new URL('../../..', import.meta.url))
@@ -187,6 +188,74 @@ test('winds mcp answers MCP requests over stdio', async () => {
     expect(by[5].result.content[0].text).toStartWith('# Winds')
     expect(by[6].error.code).toBe(-32601)
   } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('winds lsp reports problems as a file changes, formats it and fixes it', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'winds-lsp-'))
+  writeFileSync(path.join(dir, 'package.json'), '{}')
+  const p = Bun.spawn([process.execPath, cli, 'lsp'], { cwd: dir, stdin: 'pipe', stdout: 'pipe' })
+  try {
+    const uri = pathToFileURL(path.join(dir, 'App.winds')).href
+    const reader = p.stdout.getReader()
+    let buf = Buffer.alloc(0)
+    const read = async (): Promise<any> => {
+      for (;;) {
+        const head = buf.indexOf('\r\n\r\n')
+        const length = head < 0 ? 0 : Number(/Content-Length: (\d+)/.exec(buf.subarray(0, head).toString())![1])
+        if (head >= 0 && buf.length >= head + 4 + length) {
+          const msg = JSON.parse(buf.subarray(head + 4, head + 4 + length).toString())
+          buf = buf.subarray(head + 4 + length)
+          return msg
+        }
+        const { value, done } = await reader.read()
+        if (done) throw new Error('winds lsp closed its output')
+        buf = Buffer.concat([buf, value])
+      }
+    }
+    const send = (msg: object) => {
+      const body = Buffer.from(JSON.stringify({ jsonrpc: '2.0', ...msg }))
+      p.stdin.write(`Content-Length: ${body.length}\r\n\r\n`)
+      p.stdin.write(body)
+      p.stdin.flush()
+    }
+
+    send({ id: 1, method: 'initialize', params: { capabilities: {} } })
+    expect((await read()).result.capabilities).toMatchObject({ documentFormattingProvider: true })
+    send({ method: 'initialized', params: {} })
+
+    // The emoji takes two UTF-16 units and four bytes: columns count UTF-16 units, as LSP does.
+    const text = '<p title="👋" className="a">hi</p>\n'
+    send({ method: 'textDocument/didOpen', params: { textDocument: { uri, languageId: 'winds', version: 1, text } } })
+    const opened = await read()
+    expect(opened.method).toBe('textDocument/publishDiagnostics')
+    const d = opened.params.diagnostics.find((x: any) => x.code === 'W0402')
+    expect(d).toMatchObject({ severity: 2, source: 'winds', range: { start: { line: 0, character: 14 } } })
+    expect(d.data.length).toBeGreaterThan(0)
+
+    send({ id: 2, method: 'textDocument/codeAction', params: { textDocument: { uri }, range: d.range, context: { diagnostics: [d] } } })
+    const actions = (await read()).result
+    expect(actions[0]).toMatchObject({ kind: 'quickfix', isPreferred: true, edit: { changes: { [uri]: d.data } } })
+    const all = actions.find((a: any) => a.kind === 'source.fixAll.winds')
+    expect(all.edit.changes[uri][0].newText).toBe('<p title="👋" class="a">hi</p>\n')
+
+    const messy = '<p   class="a">hi</p>\n'
+    send({ method: 'textDocument/didChange', params: { textDocument: { uri, version: 2 }, contentChanges: [{ text: messy }] } })
+    expect((await read()).params.diagnostics).toEqual([expect.objectContaining({ code: 'W0401', severity: 4 })])
+    send({ id: 3, method: 'textDocument/formatting', params: { textDocument: { uri }, options: { tabSize: 2, insertSpaces: true } } })
+    expect((await read()).result).toEqual([
+      { range: { start: { line: 0, character: 0 }, end: { line: 1, character: 0 } }, newText: format(messy).code },
+    ])
+
+    send({ id: 4, method: 'nope' })
+    expect((await read()).error.code).toBe(-32601)
+    send({ id: 5, method: 'shutdown' })
+    expect((await read()).result).toBeNull()
+    send({ method: 'exit' })
+    expect(await p.exited).toBe(0)
+  } finally {
+    p.kill()
     rmSync(dir, { recursive: true, force: true })
   }
 })

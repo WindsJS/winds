@@ -21,6 +21,7 @@ Commands:
   make store <name>        Add src/stores/<name>.winds
   make page <path>         Add src/pages/<path>.winds, such as users/[id]
   mcp                      Serve the tools to AI agents over MCP (stdio)
+  lsp                      Serve problems, formatting and fixes to editors over LSP (stdio)
   help                     Show this help
 
 Options:
@@ -108,6 +109,10 @@ const commands = {
   },
   async mcp() {
     const { serve } = await import('./mcp.js')
+    serve()
+  },
+  async lsp() {
+    const { serve } = await import('./lsp.js')
     serve()
   },
 }
